@@ -1,0 +1,318 @@
+{
+  "apps": [
+    {
+      "name": "Instagram",
+      "start_url": "https://www.instagram.com/",
+      "category": "Social",
+      "theme_color": "#E4405F",
+      "description": "Photo and short-video social network for sharing reels, stories, and direct messages."
+    },
+    {
+      "name": "Facebook",
+      "start_url": "https://www.facebook.com/",
+      "category": "Social",
+      "theme_color": "#1877F2",
+      "description": "Social networking platform for connecting with friends, groups, events, and marketplace."
+    },
+    {
+      "name": "X",
+      "start_url": "https://x.com/",
+      "category": "Social",
+      "theme_color": "#0F1419",
+      "description": "Real-time microblogging and public conversation network for news and live commentary.",
+      "search_url": "https://x.com/search?q=%s"
+    },
+    {
+      "name": "Reddit",
+      "start_url": "https://www.reddit.com/",
+      "category": "Social",
+      "theme_color": "#FF4500",
+      "description": "Topic-driven communities featuring user discussions, link sharing, and Q&A threads.",
+      "search_url": "https://www.reddit.com/search/?q=%s"
+    },
+    {
+      "name": "TikTok",
+      "start_url": "https://www.tiktok.com/",
+      "category": "Social",
+      "theme_color": "#010101",
+      "description": "Short-form video discovery and creator platform running in an isolated browser sandbox.",
+      "search_url": "https://www.tiktok.com/search?q=%s"
+    },
+    {
+      "name": "LinkedIn",
+      "start_url": "https://www.linkedin.com/",
+      "category": "Social",
+      "theme_color": "#0A66C2",
+      "description": "Professional networking service for career profiles, industry news, and job searches."
+    },
+    {
+      "name": "ChatGPT",
+      "start_url": "https://chatgpt.com/",
+      "category": "AI",
+      "theme_color": "#10A37F",
+      "description": "Conversational AI assistant for writing, research, coding, and problem solving.",
+      "search_url": "https://chatgpt.com/?q=%s"
+    },
+    {
+      "name": "Claude",
+      "start_url": "https://claude.ai/",
+      "category": "AI",
+      "theme_color": "#D97757",
+      "description": "AI assistant by Anthropic designed for thoughtful analysis, writing, and software tasks."
+    },
+    {
+      "name": "Gemini",
+      "start_url": "https://gemini.google.com/",
+      "category": "AI",
+      "theme_color": "#4285F4",
+      "description": "Multimodal AI assistant for brainstorming, summarizing documents, and coding help."
+    },
+    {
+      "name": "Perplexity",
+      "start_url": "https://www.perplexity.ai/",
+      "category": "AI",
+      "theme_color": "#20808D",
+      "description": "AI-powered answer engine delivering direct web-cited answers to complex questions.",
+      "search_url": "https://www.perplexity.ai/search?q=%s"
+    },
+    {
+      "name": "YouTube",
+      "start_url": "https://www.youtube.com/",
+      "category": "Entertainment",
+      "theme_color": "#FF0000",
+      "description": "Video streaming platform for tutorials, music, livestreams, and creator channels.",
+      "search_url": "https://www.youtube.com/results?search_query=%s"
+    },
+    {
+      "name": "Twitch",
+      "start_url": "https://www.twitch.tv/",
+      "category": "Entertainment",
+      "theme_color": "#9146FF",
+      "description": "Interactive livestreaming service for gaming, esports, music, and creator broadcasts.",
+      "search_url": "https://www.twitch.tv/search?term=%s"
+    },
+    {
+      "name": "SoundCloud",
+      "start_url": "https://soundcloud.com/",
+      "category": "Entertainment",
+      "theme_color": "#FF5500",
+      "description": "Audio streaming community for independent musicians, DJ mixes, and podcasts.",
+      "search_url": "https://soundcloud.com/search?q=%s"
+    },
+    {
+      "name": "IMDb",
+      "start_url": "https://www.imdb.com/",
+      "category": "Entertainment",
+      "theme_color": "#F5C518",
+      "description": "Comprehensive database of movies, TV series, cast credits, trailers, and user ratings.",
+      "search_url": "https://www.imdb.com/find/?q=%s"
+    },
+    {
+      "name": "Google",
+      "start_url": "https://www.google.com/",
+      "category": "Search",
+      "theme_color": "#4285F4",
+      "description": "Global web search engine for finding websites, images, news, and instant answers.",
+      "search_url": "https://www.google.com/search?q=%s"
+    },
+    {
+      "name": "DuckDuckGo",
+      "start_url": "https://duckduckgo.com/",
+      "category": "Search",
+      "theme_color": "#DE5833",
+      "description": "Private web search without user tracking or personalized ad profiling.",
+      "search_url": "https://duckduckgo.com/?q=%s"
+    },
+    {
+      "name": "Bing",
+      "start_url": "https://www.bing.com/",
+      "category": "Search",
+      "theme_color": "#008373",
+      "description": "Web search engine offering visual search, news highlights, and AI-assisted answers.",
+      "search_url": "https://www.bing.com/search?q=%s"
+    },
+    {
+      "name": "Brave Search",
+      "start_url": "https://search.brave.com/",
+      "category": "Search",
+      "theme_color": "#FB542B",
+      "description": "Independent, privacy-preserving search engine powered by its own web index.",
+      "search_url": "https://search.brave.com/search?q=%s"
+    },
+    {
+      "name": "BBC News",
+      "start_url": "https://www.bbc.com/news",
+      "category": "News",
+      "theme_color": "#BB1919",
+      "description": "International breaking news, analysis, and features from the BBC World Service.",
+      "search_url": "https://www.bbc.com/search?q=%s",
+      "feed_url": "https://feeds.bbci.co.uk/news/rss.xml"
+    },
+    {
+      "name": "Reuters",
+      "start_url": "https://www.reuters.com/",
+      "category": "News",
+      "theme_color": "#FF8000",
+      "description": "Global wire news agency covering world events, financial markets, and business.",
+      "search_url": "https://www.reuters.com/site-search/?query=%s"
+    },
+    {
+      "name": "The Guardian",
+      "start_url": "https://www.theguardian.com/",
+      "category": "News",
+      "theme_color": "#052962",
+      "description": "Independent international journalism covering world news, politics, culture, and opinion.",
+      "feed_url": "https://www.theguardian.com/world/rss"
+    },
+    {
+      "name": "The Verge",
+      "start_url": "https://www.theverge.com/",
+      "category": "News",
+      "theme_color": "#E5127D",
+      "description": "Technology journalism covering consumer hardware, software, science, and digital culture.",
+      "search_url": "https://www.theverge.com/search?q=%s",
+      "feed_url": "https://www.theverge.com/rss/index.xml"
+    },
+    {
+      "name": "Hacker News",
+      "start_url": "https://news.ycombinator.com/",
+      "category": "News",
+      "theme_color": "#FF6600",
+      "description": "Technology, computer science, and engineering links with community discussion.",
+      "search_url": "https://hn.algolia.com/?q=%s",
+      "feed_url": "https://news.ycombinator.com/rss"
+    },
+    {
+      "name": "Gmail",
+      "start_url": "https://mail.google.com/",
+      "category": "Productivity",
+      "theme_color": "#EA4335",
+      "description": "Fast webmail client isolated in its own sandbox with threaded conversations and labels."
+    },
+    {
+      "name": "Outlook",
+      "start_url": "https://outlook.live.com/",
+      "category": "Productivity",
+      "theme_color": "#0078D4",
+      "description": "Microsoft webmail, calendar, and contacts workspace for personal and work accounts."
+    },
+    {
+      "name": "Proton Mail",
+      "start_url": "https://mail.proton.me/",
+      "category": "Productivity",
+      "theme_color": "#6D4AFF",
+      "description": "End-to-end encrypted webmail isolated inside a dedicated browser sandbox."
+    },
+    {
+      "name": "Notion",
+      "start_url": "https://www.notion.so/",
+      "category": "Productivity",
+      "theme_color": "#191919",
+      "description": "Connected workspace for notes, wikis, task databases, and team documentation."
+    },
+    {
+      "name": "Trello",
+      "start_url": "https://trello.com/",
+      "category": "Productivity",
+      "theme_color": "#0052CC",
+      "description": "Visual Kanban boards, lists, and cards for organizing projects and workflows."
+    },
+    {
+      "name": "Amazon",
+      "start_url": "https://www.amazon.com/",
+      "category": "Shopping",
+      "theme_color": "#FF9900",
+      "description": "Global online marketplace for electronics, books, household goods, and order tracking.",
+      "search_url": "https://www.amazon.com/s?k=%s"
+    },
+    {
+      "name": "eBay",
+      "start_url": "https://www.ebay.com/",
+      "category": "Shopping",
+      "theme_color": "#E53238",
+      "description": "Worldwide online auction and direct-buy marketplace for new and secondhand items.",
+      "search_url": "https://www.ebay.com/sch/i.html?_nkw=%s"
+    },
+    {
+      "name": "AliExpress",
+      "start_url": "https://www.aliexpress.com/",
+      "category": "Shopping",
+      "theme_color": "#E62E04",
+      "description": "Cross-border e-commerce marketplace offering global retail products and deals.",
+      "search_url": "https://www.aliexpress.com/wholesale?SearchText=%s"
+    },
+    {
+      "name": "Etsy",
+      "start_url": "https://www.etsy.com/",
+      "category": "Shopping",
+      "theme_color": "#F1641E",
+      "description": "Online marketplace for handmade crafts, vintage finds, and independent creative goods.",
+      "search_url": "https://www.etsy.com/search?q=%s"
+    },
+    {
+      "name": "Wikipedia",
+      "start_url": "https://en.wikipedia.org/",
+      "category": "Reference",
+      "theme_color": "#3366CC",
+      "description": "Free collaborative encyclopedia maintained by volunteer contributors worldwide.",
+      "search_url": "https://en.wikipedia.org/w/index.php?search=%s"
+    },
+    {
+      "name": "Google Maps",
+      "start_url": "https://www.google.com/maps",
+      "category": "Reference",
+      "theme_color": "#34A853",
+      "description": "Interactive world maps, place reviews, transit routes, and street-level exploration.",
+      "search_url": "https://www.google.com/maps/search/?api=1&query=%s"
+    },
+    {
+      "name": "Google Translate",
+      "start_url": "https://translate.google.com/",
+      "category": "Reference",
+      "theme_color": "#4285F4",
+      "description": "Instant multilingual text and webpage translation across over a hundred languages.",
+      "search_url": "https://translate.google.com/?sl=auto&tl=en&text=%s"
+    },
+    {
+      "name": "Internet Archive",
+      "start_url": "https://archive.org/",
+      "category": "Reference",
+      "theme_color": "#428BCA",
+      "description": "Non-profit digital library preserving books, audio, software, and web history.",
+      "search_url": "https://archive.org/search?query=%s"
+    },
+    {
+      "name": "GitHub",
+      "start_url": "https://github.com/",
+      "category": "Developer",
+      "theme_color": "#24292F",
+      "description": "Source code hosting, issue tracking, and collaborative software development.",
+      "search_url": "https://github.com/search?q=%s"
+    },
+    {
+      "name": "Stack Overflow",
+      "start_url": "https://stackoverflow.com/",
+      "category": "Developer",
+      "theme_color": "#F48024",
+      "description": "Developer Q&A community for programming questions, debugging, and code examples.",
+      "search_url": "https://stackoverflow.com/search?q=%s"
+    },
+    {
+      "name": "MDN Web Docs",
+      "start_url": "https://developer.mozilla.org/",
+      "category": "Developer",
+      "theme_color": "#1B1B1B",
+      "description": "Open web standards documentation for HTML, CSS, JavaScript, and Web APIs.",
+      "search_url": "https://developer.mozilla.org/en-US/search?q=%s",
+      "feed_url": "https://developer.mozilla.org/en-US/blog/rss.xml"
+    },
+    {
+      "name": "GitLab",
+      "start_url": "https://gitlab.com/",
+      "category": "Developer",
+      "theme_color": "#FC6D26",
+      "description": "Integrated Git repository hosting, CI/CD pipelines, and issue management platform.",
+      "search_url": "https://gitlab.com/search?search=%s"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+CREATE TABLE SandboxMetadata (
+  sandboxName TEXT PRIMARY KEY,
+  label TEXT,
+  enabled INTEGER
+);
+
+getAll:
+SELECT sandboxName, label, enabled
+FROM SandboxMetadata
+ORDER BY sandboxName ASC;
+
+getByName:
+SELECT sandboxName, label, enabled
+FROM SandboxMetadata
+WHERE sandboxName = :sandboxName;
+
+upsert:
+INSERT INTO SandboxMetadata(sandboxName, label, enabled)
+VALUES (:sandboxName, :label, :enabled)
+ON CONFLICT(sandboxName) DO UPDATE SET
+  label = excluded.label,
+  enabled = excluded.enabled;
+
+upsertLabel:
+INSERT INTO SandboxMetadata(sandboxName, label, enabled)
+VALUES (:sandboxName, :label, 1)
+ON CONFLICT(sandboxName) DO UPDATE SET
+  label = excluded.label;
+
+updateLabel:
+UPDATE SandboxMetadata
+SET label = :label
+WHERE sandboxName = :sandboxName;
+
+setEnabled:
+UPDATE SandboxMetadata
+SET enabled = :enabled
+WHERE sandboxName = :sandboxName;

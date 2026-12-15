@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="reading_time_remaining_minutes">
+        <item quantity="one">%1$d min read</item>
+        <item quantity="other">%1$d min read</item>
+    </plurals>
+    <plurals name="settings_endpoints_test_matched_count">
+        <item quantity="one">Found %1$d entry</item>
+        <item quantity="other">Found %1$d entries</item>
+    </plurals>
+</resources>

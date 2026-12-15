@@ -1,0 +1,300 @@
+import ai.id.vasperalabs.litebox.core.model.CoreWebViewSettings;
+import ai.id.vasperalabs.litebox.core.model.EndpointRole;
+import ai.id.vasperalabs.litebox.core.model.Permissions;
+import ai.id.vasperalabs.litebox.core.model.UserScriptRef;
+
+CREATE TABLE LiteApp (
+  _id INTEGER PRIMARY KEY AUTOINCREMENT,
+  key TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  startUrl TEXT NOT NULL,
+  sandbox TEXT,
+  themeColorHex TEXT,
+  displayOrder INTEGER,
+  priority INTEGER,
+  settings TEXT AS CoreWebViewSettings,
+  permissions TEXT AS Permissions
+);
+
+CREATE VIEW LiteAppSubset AS
+  SELECT name, displayOrder, startUrl, key, sandbox, themeColorHex
+  FROM LiteApp;
+
+CREATE TABLE Endpoint (
+  _id INTEGER PRIMARY KEY AUTOINCREMENT,
+  liteAppKey TEXT NOT NULL,
+  role TEXT AS EndpointRole NOT NULL,
+  url TEXT NOT NULL,
+  enabled INTEGER,
+  name TEXT NOT NULL,
+  selector TEXT,
+  displayOrder INTEGER,
+  UNIQUE (liteAppKey, role, url) ON CONFLICT IGNORE,
+  FOREIGN KEY(liteAppKey) REFERENCES LiteApp(key) ON DELETE CASCADE
+);
+
+CREATE TABLE Tag (
+  _id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  displayOrder INTEGER,
+  UNIQUE (name) ON CONFLICT IGNORE
+);
+
+CREATE TABLE LiteAppTag (
+  liteAppKey TEXT NOT NULL,
+  tagId INTEGER NOT NULL,
+  PRIMARY KEY (liteAppKey, tagId),
+  FOREIGN KEY(liteAppKey) REFERENCES LiteApp(key) ON DELETE CASCADE,
+  FOREIGN KEY(tagId) REFERENCES Tag(_id) ON DELETE CASCADE
+);
+
+CREATE TABLE LiteAppUserScript (
+  liteAppKey TEXT NOT NULL,
+  userScriptFile TEXT AS UserScriptRef NOT NULL,
+  PRIMARY KEY (liteAppKey, userScriptFile),
+  FOREIGN KEY(liteAppKey) REFERENCES LiteApp(key) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS LiteApp_startUrl ON LiteApp(startUrl);
+CREATE INDEX IF NOT EXISTS LiteApp_sandbox ON LiteApp(sandbox);
+CREATE INDEX IF NOT EXISTS Endpoint_role ON Endpoint(role);
+CREATE INDEX IF NOT EXISTS LiteAppTag_tagId ON LiteAppTag(tagId);
+
+findLiteAppByKey:
+SELECT _id, key, name, startUrl, sandbox, themeColorHex, displayOrder, priority, settings, permissions
+FROM LiteApp
+WHERE key = :key;
+
+findLiteAppByStartUrl:
+SELECT _id, key, name, startUrl, sandbox, themeColorHex, displayOrder, priority, settings, permissions
+FROM LiteApp
+WHERE startUrl = :startUrl AND key != 'DEFAULT';
+
+liteAppsForHome:
+SELECT name, displayOrder, startUrl, key, sandbox, themeColorHex
+FROM LiteAppSubset
+WHERE key != 'DEFAULT'
+ORDER BY displayOrder ASC, name ASC;
+
+countLiteApps:
+SELECT COUNT(*)
+FROM LiteApp
+WHERE key != 'DEFAULT';
+
+getMaxDisplayOrder:
+SELECT COALESCE(MAX(displayOrder), -1)
+FROM LiteApp
+WHERE key != 'DEFAULT';
+
+getAllLiteApps:
+SELECT _id, key, name, startUrl, sandbox, themeColorHex, displayOrder, priority, settings, permissions
+FROM LiteApp
+WHERE key != 'DEFAULT'
+ORDER BY displayOrder ASC, name ASC;
+
+getLiteAppsInSandbox:
+SELECT name, displayOrder, startUrl, key, sandbox, themeColorHex
+FROM LiteAppSubset
+WHERE key != 'DEFAULT'
+  AND ((sandbox = :sandbox) OR (:sandbox = '' AND (sandbox IS NULL OR sandbox = '')))
+ORDER BY name ASC;
+
+getSettings:
+SELECT settings
+FROM LiteApp
+WHERE key = :key;
+
+getPermissions:
+SELECT permissions
+FROM LiteApp
+WHERE key = :key;
+
+upsertLiteApp:
+INSERT INTO LiteApp(key, name, startUrl, sandbox, themeColorHex, displayOrder, priority, settings, permissions)
+VALUES (:key, :name, :startUrl, :sandbox, :themeColorHex, :displayOrder, :priority, :settings, :permissions)
+ON CONFLICT(key) DO UPDATE SET
+  name = excluded.name,
+  startUrl = excluded.startUrl,
+  sandbox = excluded.sandbox,
+  themeColorHex = excluded.themeColorHex,
+  displayOrder = excluded.displayOrder,
+  priority = excluded.priority,
+  settings = excluded.settings,
+  permissions = excluded.permissions;
+
+updateDisplayOrder:
+UPDATE LiteApp
+SET displayOrder = :displayOrder
+WHERE key = :key;
+
+updateSandbox:
+UPDATE LiteApp
+SET sandbox = :sandbox
+WHERE key = :key;
+
+updateSettings:
+UPDATE LiteApp
+SET settings = :settings
+WHERE key = :key;
+
+updatePermissions:
+UPDATE LiteApp
+SET permissions = :permissions
+WHERE key = :key;
+
+deleteLiteAppByKey:
+DELETE FROM LiteApp
+WHERE key = :key;
+
+getEndpointsForLiteAppByRole:
+SELECT _id, liteAppKey, role, url, enabled, name, selector, displayOrder
+FROM Endpoint
+WHERE role = :role AND liteAppKey = :liteAppKey
+ORDER BY displayOrder ASC, _id ASC;
+
+getAllEndpointsForLiteApp:
+SELECT _id, liteAppKey, role, url, enabled, name, selector, displayOrder
+FROM Endpoint
+WHERE liteAppKey = :liteAppKey
+ORDER BY displayOrder ASC, _id ASC;
+
+countAllEndpoints:
+SELECT COUNT(*)
+FROM Endpoint
+WHERE liteAppKey != 'DEFAULT';
+
+getAllEndpointsForNonDefaultLiteApps:
+SELECT _id, liteAppKey, role, url, enabled, name, selector, displayOrder
+FROM Endpoint
+WHERE liteAppKey != 'DEFAULT'
+ORDER BY liteAppKey ASC, displayOrder ASC, _id ASC;
+
+deleteEndpointsForLiteApp:
+DELETE FROM Endpoint
+WHERE liteAppKey = :liteAppKey;
+
+getEnabledEndpointsByRole:
+SELECT
+  Endpoint._id AS endpointId,
+  Endpoint.liteAppKey AS liteAppKey,
+  Endpoint.role AS role,
+  Endpoint.url AS url,
+  Endpoint.selector AS selector,
+  Endpoint.name AS endpointName,
+  LiteApp.name AS liteAppName,
+  LiteApp.startUrl AS startUrl,
+  LiteApp.themeColorHex AS themeColorHex,
+  LiteApp.settings AS liteAppSettings,
+  LiteApp.sandbox AS liteAppSandbox
+FROM Endpoint
+INNER JOIN LiteApp ON Endpoint.liteAppKey = LiteApp.key
+WHERE Endpoint.role = :role AND Endpoint.enabled = 1
+ORDER BY Endpoint.displayOrder ASC, Endpoint._id ASC;
+
+insertEndpoint:
+INSERT INTO Endpoint(liteAppKey, role, url, enabled, name, selector, displayOrder)
+VALUES (:liteAppKey, :role, :url, :enabled, :name, :selector, :displayOrder);
+
+updateEndpoint:
+UPDATE Endpoint
+SET liteAppKey = :liteAppKey,
+    role = :role,
+    url = :url,
+    enabled = :enabled,
+    name = :name,
+    selector = :selector,
+    displayOrder = :displayOrder
+WHERE _id = :id;
+
+setEndpointEnabled:
+UPDATE Endpoint
+SET enabled = :enabled
+WHERE _id = :id;
+
+deleteEndpointById:
+DELETE FROM Endpoint
+WHERE _id = :id;
+
+getAllTags:
+SELECT _id, name, displayOrder
+FROM Tag
+ORDER BY displayOrder ASC, name ASC;
+
+insertTag:
+INSERT INTO Tag(name, displayOrder)
+VALUES (:name, :displayOrder);
+
+updateTag:
+UPDATE Tag
+SET name = :name, displayOrder = :displayOrder
+WHERE _id = :id;
+
+deleteTagById:
+DELETE FROM Tag
+WHERE _id = :id;
+
+getTagNamesForLiteApp:
+SELECT Tag.name
+FROM LiteAppTag
+INNER JOIN Tag ON LiteAppTag.tagId = Tag._id
+WHERE LiteAppTag.liteAppKey = :liteAppKey
+ORDER BY Tag.displayOrder ASC, Tag.name ASC;
+
+getLiteAppKeysForTag:
+SELECT liteAppKey
+FROM LiteAppTag
+WHERE tagId = :tagId
+ORDER BY liteAppKey ASC;
+
+getAllLiteAppTags:
+SELECT liteAppKey, tagId
+FROM LiteAppTag
+WHERE liteAppKey != 'DEFAULT'
+ORDER BY liteAppKey ASC, tagId ASC;
+
+getAllTagNamesForNonDefaultLiteApps:
+SELECT LiteAppTag.liteAppKey, Tag.name
+FROM LiteAppTag
+INNER JOIN Tag ON LiteAppTag.tagId = Tag._id
+WHERE LiteAppTag.liteAppKey != 'DEFAULT'
+ORDER BY LiteAppTag.liteAppKey ASC, Tag.displayOrder ASC, Tag.name ASC;
+
+deleteTagsForLiteApp:
+DELETE FROM LiteAppTag
+WHERE liteAppKey = :liteAppKey;
+
+addTagToLiteApp:
+INSERT OR IGNORE INTO LiteAppTag(liteAppKey, tagId)
+VALUES (:liteAppKey, :tagId);
+
+removeTagFromLiteApp:
+DELETE FROM LiteAppTag
+WHERE liteAppKey = :liteAppKey AND tagId = :tagId;
+
+getUserScriptsForLiteApp:
+SELECT userScriptFile
+FROM LiteAppUserScript
+WHERE liteAppKey = :liteAppKey
+ORDER BY userScriptFile ASC;
+
+addUserScriptToLiteApp:
+INSERT OR IGNORE INTO LiteAppUserScript(liteAppKey, userScriptFile)
+VALUES (:liteAppKey, :userScriptFile);
+
+removeUserScriptFromLiteApp:
+DELETE FROM LiteAppUserScript
+WHERE liteAppKey = :liteAppKey AND userScriptFile = :userScriptFile;
+
+getAllNonDefaultUserScriptAttachments:
+SELECT liteAppKey, userScriptFile
+FROM LiteAppUserScript
+WHERE liteAppKey != 'DEFAULT'
+ORDER BY liteAppKey ASC, userScriptFile ASC;
+
+removeUserScriptFromAllLiteApps:
+DELETE FROM LiteAppUserScript
+WHERE userScriptFile = :userScriptFile;
+
+deleteUserScriptsForLiteApp:
+DELETE FROM LiteAppUserScript
+WHERE liteAppKey = :liteAppKey;

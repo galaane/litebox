@@ -1,0 +1,21 @@
+CREATE TABLE PendingUrl (
+  liteAppKey TEXT PRIMARY KEY,
+  url TEXT,
+  navigateToSettings INTEGER
+);
+
+getByKey:
+SELECT liteAppKey, url, navigateToSettings
+FROM PendingUrl
+WHERE liteAppKey = :liteAppKey;
+
+upsert:
+INSERT INTO PendingUrl(liteAppKey, url, navigateToSettings)
+VALUES (:liteAppKey, :url, :navigateToSettings)
+ON CONFLICT(liteAppKey) DO UPDATE SET
+  url = excluded.url,
+  navigateToSettings = excluded.navigateToSettings;
+
+deleteByKey:
+DELETE FROM PendingUrl
+WHERE liteAppKey = :liteAppKey;

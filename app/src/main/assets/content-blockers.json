@@ -1,0 +1,16 @@
+{
+  "lists": [
+    {
+      "name": "HaGeZi's Multi PRO",
+      "info": "https://github.com/hagezi/dns-blocklists",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro-onlydomains.txt",
+      "enabled": true
+    },
+    {
+      "name": "HaGeZi's Threat Intelligence Feeds (Mini)",
+      "info": "https://github.com/hagezi/dns-blocklists",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/tif.mini-onlydomains.txt",
+      "enabled": true
+    }
+  ]
+}

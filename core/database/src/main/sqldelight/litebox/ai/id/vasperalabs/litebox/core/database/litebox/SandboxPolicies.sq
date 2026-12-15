@@ -1,0 +1,307 @@
+import ai.id.vasperalabs.litebox.core.model.OutboundContainmentMode;
+import ai.id.vasperalabs.litebox.core.model.ProxyScheme;
+import kotlin.String;
+import kotlin.collections.List;
+
+CREATE TABLE IF NOT EXISTS CustomSandboxProfile (
+  profileId TEXT PRIMARY KEY NOT NULL,
+  displayName TEXT NOT NULL,
+  colorHex TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  createdAtMs INTEGER NOT NULL,
+  updatedAtMs INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS SandboxPolicy (
+  sandboxId TEXT PRIMARY KEY NOT NULL,
+  proxyScheme TEXT AS ProxyScheme,
+  proxyHost TEXT,
+  proxyPort INTEGER,
+  proxyBypassRules TEXT AS List<String> NOT NULL DEFAULT '[]',
+  proxyReverseBypass INTEGER NOT NULL DEFAULT 0,
+  ephemeral INTEGER NOT NULL DEFAULT 0,
+  flagSecure INTEGER NOT NULL DEFAULT 0,
+  requireAuth INTEGER NOT NULL DEFAULT 0,
+  authTimeoutSec INTEGER NOT NULL DEFAULT 300,
+  outboundMode TEXT AS OutboundContainmentMode NOT NULL DEFAULT 'ALLOW_ALL',
+  updatedAtMs INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS SandboxDomainRule (
+  hostPattern TEXT PRIMARY KEY NOT NULL,
+  sandboxId TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  createdAtMs INTEGER NOT NULL,
+  updatedAtMs INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS SandboxDomainRule_sandboxId ON SandboxDomainRule(sandboxId);
+
+CREATE TABLE IF NOT EXISTS DomainUserAgentRule (
+  hostPattern TEXT PRIMARY KEY NOT NULL,
+  userAgent TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  updatedAtMs INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS SslOverride (
+  sandboxId TEXT NOT NULL,
+  host TEXT NOT NULL,
+  spkiSha256 TEXT NOT NULL,
+  expiresAtMs INTEGER NOT NULL,
+  PRIMARY KEY (sandboxId, host, spkiSha256)
+);
+CREATE INDEX IF NOT EXISTS SslOverride_expiresAtMs ON SslOverride(expiresAtMs);
+
+CREATE TABLE IF NOT EXISTS SandboxActivity (
+  sandboxId TEXT PRIMARY KEY NOT NULL,
+  lastActiveMs INTEGER NOT NULL
+);
+
+getAllCustomProfiles:
+SELECT profileId, displayName, colorHex, enabled, createdAtMs, updatedAtMs
+FROM CustomSandboxProfile
+ORDER BY createdAtMs ASC, profileId ASC;
+
+getCustomProfileById:
+SELECT profileId, displayName, colorHex, enabled, createdAtMs, updatedAtMs
+FROM CustomSandboxProfile
+WHERE profileId = :profileId;
+
+getAllCustomProfileIds:
+SELECT profileId
+FROM CustomSandboxProfile;
+
+countCustomProfiles:
+SELECT COUNT(*)
+FROM CustomSandboxProfile;
+
+upsertCustomProfile:
+INSERT INTO CustomSandboxProfile(profileId, displayName, colorHex, enabled, createdAtMs, updatedAtMs)
+VALUES (:profileId, :displayName, :colorHex, :enabled, :createdAtMs, :updatedAtMs)
+ON CONFLICT(profileId) DO UPDATE SET
+  displayName = excluded.displayName,
+  colorHex = excluded.colorHex,
+  enabled = excluded.enabled,
+  updatedAtMs = excluded.updatedAtMs;
+
+updateCustomProfileDetails:
+UPDATE CustomSandboxProfile
+SET displayName = :displayName,
+    colorHex = :colorHex,
+    enabled = :enabled,
+    updatedAtMs = :updatedAtMs
+WHERE profileId = :profileId;
+
+setCustomProfileEnabled:
+UPDATE CustomSandboxProfile
+SET enabled = :enabled,
+    updatedAtMs = :updatedAtMs
+WHERE profileId = :profileId;
+
+deleteCustomProfile:
+DELETE FROM CustomSandboxProfile
+WHERE profileId = :profileId;
+
+clearLiteAppSandbox:
+UPDATE LiteApp
+SET sandbox = NULL
+WHERE sandbox = :sandbox;
+
+getAllPolicies:
+SELECT sandboxId, proxyScheme, proxyHost, proxyPort, proxyBypassRules, proxyReverseBypass,
+       ephemeral, flagSecure, requireAuth, authTimeoutSec, outboundMode, updatedAtMs
+FROM SandboxPolicy
+ORDER BY sandboxId ASC;
+
+getPolicyBySandboxId:
+SELECT sandboxId, proxyScheme, proxyHost, proxyPort, proxyBypassRules, proxyReverseBypass,
+       ephemeral, flagSecure, requireAuth, authTimeoutSec, outboundMode, updatedAtMs
+FROM SandboxPolicy
+WHERE sandboxId = :sandboxId;
+
+upsertPolicy:
+INSERT INTO SandboxPolicy(
+  sandboxId, proxyScheme, proxyHost, proxyPort, proxyBypassRules, proxyReverseBypass,
+  ephemeral, flagSecure, requireAuth, authTimeoutSec, outboundMode, updatedAtMs
+)
+VALUES (
+  :sandboxId, :proxyScheme, :proxyHost, :proxyPort, :proxyBypassRules, :proxyReverseBypass,
+  :ephemeral, :flagSecure, :requireAuth, :authTimeoutSec, :outboundMode, :updatedAtMs
+)
+ON CONFLICT(sandboxId) DO UPDATE SET
+  proxyScheme = excluded.proxyScheme,
+  proxyHost = excluded.proxyHost,
+  proxyPort = excluded.proxyPort,
+  proxyBypassRules = excluded.proxyBypassRules,
+  proxyReverseBypass = excluded.proxyReverseBypass,
+  ephemeral = excluded.ephemeral,
+  flagSecure = excluded.flagSecure,
+  requireAuth = excluded.requireAuth,
+  authTimeoutSec = excluded.authTimeoutSec,
+  outboundMode = excluded.outboundMode,
+  updatedAtMs = excluded.updatedAtMs;
+
+deletePolicyBySandboxId:
+DELETE FROM SandboxPolicy
+WHERE sandboxId = :sandboxId;
+
+getAllDomainRules:
+SELECT hostPattern, sandboxId, enabled, createdAtMs, updatedAtMs
+FROM SandboxDomainRule
+ORDER BY createdAtMs ASC, hostPattern ASC;
+
+getEnabledDomainRulesForSandbox:
+SELECT hostPattern, sandboxId, enabled, createdAtMs, updatedAtMs
+FROM SandboxDomainRule
+WHERE sandboxId = :sandboxId AND enabled = 1
+ORDER BY createdAtMs ASC, hostPattern ASC;
+
+getDomainRuleByHost:
+SELECT hostPattern, sandboxId, enabled, createdAtMs, updatedAtMs
+FROM SandboxDomainRule
+WHERE hostPattern = :hostPattern;
+
+countAllDomainRules:
+SELECT COUNT(*)
+FROM SandboxDomainRule;
+
+countDomainRulesForSandbox:
+SELECT COUNT(*)
+FROM SandboxDomainRule
+WHERE sandboxId = :sandboxId;
+
+upsertDomainRule:
+INSERT INTO SandboxDomainRule(hostPattern, sandboxId, enabled, createdAtMs, updatedAtMs)
+VALUES (:hostPattern, :sandboxId, :enabled, :createdAtMs, :updatedAtMs)
+ON CONFLICT(hostPattern) DO UPDATE SET
+  sandboxId = excluded.sandboxId,
+  enabled = excluded.enabled,
+  updatedAtMs = excluded.updatedAtMs;
+
+setDomainRuleEnabled:
+UPDATE SandboxDomainRule
+SET enabled = :enabled,
+    updatedAtMs = :updatedAtMs
+WHERE hostPattern = :hostPattern;
+
+deleteDomainRule:
+DELETE FROM SandboxDomainRule
+WHERE hostPattern = :hostPattern;
+
+deleteDomainRulesBySandboxId:
+DELETE FROM SandboxDomainRule
+WHERE sandboxId = :sandboxId;
+
+getAllDomainUserAgentRules:
+SELECT hostPattern, userAgent, enabled, updatedAtMs
+FROM DomainUserAgentRule
+ORDER BY rowid ASC;
+
+getDomainUserAgentRuleByHost:
+SELECT hostPattern, userAgent, enabled, updatedAtMs
+FROM DomainUserAgentRule
+WHERE hostPattern = :hostPattern;
+
+countDomainUserAgentRules:
+SELECT COUNT(*)
+FROM DomainUserAgentRule;
+
+upsertDomainUserAgentRule:
+INSERT INTO DomainUserAgentRule(hostPattern, userAgent, enabled, updatedAtMs)
+VALUES (:hostPattern, :userAgent, :enabled, :updatedAtMs)
+ON CONFLICT(hostPattern) DO UPDATE SET
+  userAgent = excluded.userAgent,
+  enabled = excluded.enabled,
+  updatedAtMs = excluded.updatedAtMs;
+
+insertIgnoreDomainUserAgentRule:
+INSERT OR IGNORE INTO DomainUserAgentRule(hostPattern, userAgent, enabled, updatedAtMs)
+VALUES (:hostPattern, :userAgent, :enabled, :updatedAtMs);
+
+setDomainUserAgentRuleEnabled:
+UPDATE DomainUserAgentRule
+SET enabled = :enabled,
+    updatedAtMs = :updatedAtMs
+WHERE hostPattern = :hostPattern;
+
+deleteDomainUserAgentRule:
+DELETE FROM DomainUserAgentRule
+WHERE hostPattern = :hostPattern;
+
+deleteAllDomainUserAgentRules:
+DELETE FROM DomainUserAgentRule;
+
+getAllSslOverrides:
+SELECT sandboxId, host, spkiSha256, expiresAtMs
+FROM SslOverride
+ORDER BY sandboxId ASC, expiresAtMs DESC;
+
+findActiveSslOverride:
+SELECT sandboxId, host, spkiSha256, expiresAtMs
+FROM SslOverride
+WHERE sandboxId = :sandboxId
+  AND host = :host
+  AND spkiSha256 = :spkiSha256
+  AND expiresAtMs > :nowMs;
+
+deleteExpiredSslOverrides:
+DELETE FROM SslOverride
+WHERE expiresAtMs <= :nowMs;
+
+upsertSslOverride:
+INSERT INTO SslOverride(sandboxId, host, spkiSha256, expiresAtMs)
+VALUES (:sandboxId, :host, :spkiSha256, :expiresAtMs)
+ON CONFLICT(sandboxId, host, spkiSha256) DO UPDATE SET
+  expiresAtMs = excluded.expiresAtMs;
+
+insertIgnoreSslOverride:
+INSERT OR IGNORE INTO SslOverride(sandboxId, host, spkiSha256, expiresAtMs)
+VALUES (:sandboxId, :host, :spkiSha256, :expiresAtMs);
+
+trimSslOverridesForSandbox:
+DELETE FROM SslOverride
+WHERE sandboxId = :sandboxId
+  AND rowid NOT IN (
+    SELECT rowid
+    FROM SslOverride
+    WHERE sandboxId = :sandboxId
+    ORDER BY expiresAtMs DESC, rowid DESC
+    LIMIT :maxEntries
+  );
+
+deleteSslOverridesForHostAllSandboxes:
+DELETE FROM SslOverride
+WHERE host = :host;
+
+deleteSslOverridesForHostInSandbox:
+DELETE FROM SslOverride
+WHERE sandboxId = :sandboxId AND host = :host;
+
+deleteSslOverridesForSandbox:
+DELETE FROM SslOverride
+WHERE sandboxId = :sandboxId;
+
+deleteSslOverridesForSandboxes:
+DELETE FROM SslOverride
+WHERE sandboxId IN :sandboxIds;
+
+deleteAllSslOverrides:
+DELETE FROM SslOverride;
+
+getAllSandboxActivities:
+SELECT sandboxId, lastActiveMs
+FROM SandboxActivity
+ORDER BY sandboxId ASC;
+
+upsertSandboxActivityMonotonic:
+INSERT INTO SandboxActivity(sandboxId, lastActiveMs)
+VALUES (:sandboxId, :lastActiveMs)
+ON CONFLICT(sandboxId) DO UPDATE SET
+  lastActiveMs = CASE
+    WHEN excluded.lastActiveMs > SandboxActivity.lastActiveMs THEN excluded.lastActiveMs
+    ELSE SandboxActivity.lastActiveMs
+  END;
+
+deleteSandboxActivity:
+DELETE FROM SandboxActivity
+WHERE sandboxId = :sandboxId;

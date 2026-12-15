@@ -1,0 +1,70 @@
+CREATE TABLE Entry (
+  _id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT,
+  description TEXT,
+  url TEXT,
+  imageUrl TEXT,
+  notificationId INTEGER,
+  publishedAtMs INTEGER,
+  notifiedAtMs INTEGER,
+  acknowledgedAtMs INTEGER,
+  feedSourceUrl TEXT
+);
+
+CREATE INDEX IF NOT EXISTS Entry_feedSourceUrl ON Entry(feedSourceUrl);
+CREATE INDEX IF NOT EXISTS Entry_acknowledgedAtMs ON Entry(acknowledgedAtMs) WHERE acknowledgedAtMs IS NULL;
+
+insertEntry:
+INSERT INTO Entry(title, description, url, imageUrl, notificationId, publishedAtMs, notifiedAtMs, acknowledgedAtMs, feedSourceUrl)
+VALUES (:title, :description, :url, :imageUrl, :notificationId, :publishedAtMs, :notifiedAtMs, :acknowledgedAtMs, :feedSourceUrl);
+
+lastInsertRowId:
+SELECT last_insert_rowid();
+
+updateNotificationId:
+UPDATE Entry
+SET notificationId = :notificationId
+WHERE _id = :id;
+
+getEntriesForFeed:
+SELECT _id, title, description, url, imageUrl, notificationId, publishedAtMs, notifiedAtMs, acknowledgedAtMs, feedSourceUrl
+FROM Entry
+WHERE feedSourceUrl = :feedSourceUrl
+ORDER BY _id ASC;
+
+getRecentTitlesForFeed:
+SELECT title
+FROM Entry
+WHERE feedSourceUrl = :feedSourceUrl AND title IS NOT NULL
+ORDER BY _id DESC;
+
+getUnacknowledgedEntries:
+SELECT _id, title, description, url, imageUrl, notificationId, publishedAtMs, notifiedAtMs, acknowledgedAtMs, feedSourceUrl
+FROM Entry
+WHERE acknowledgedAtMs IS NULL
+ORDER BY _id ASC;
+
+countUnacknowledgedEntries:
+SELECT COUNT(*)
+FROM Entry
+WHERE acknowledgedAtMs IS NULL;
+
+markNotified:
+UPDATE Entry
+SET notifiedAtMs = :notifiedAtMs
+WHERE _id IN :entryIds;
+
+markAcknowledgedByIds:
+UPDATE Entry
+SET acknowledgedAtMs = :acknowledgedAtMs
+WHERE _id IN :entryIds;
+
+markAllAcknowledged:
+UPDATE Entry
+SET acknowledgedAtMs = :acknowledgedAtMs
+WHERE acknowledgedAtMs IS NULL;
+
+pruneOlderThan:
+DELETE FROM Entry
+WHERE (notifiedAtMs IS NOT NULL AND notifiedAtMs < :cutoffMs)
+   OR (notifiedAtMs IS NULL AND publishedAtMs IS NOT NULL AND publishedAtMs < :cutoffMs);

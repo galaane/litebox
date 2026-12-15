@@ -1,0 +1,501 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Reader Mode -->
+    <string name="reader_title">Reader Mode</string>
+    <string name="reader_loading">Loading article…</string>
+    <string name="reader_invalid_url">Invalid article URL.</string>
+    <string name="reader_fetch_error">Unable to load article.</string>
+    <string name="reader_parse_error">No readable article content found on this page.</string>
+    <string name="reader_open_in_webview">Open in WebView</string>
+    <string name="reader_font_picker">Choose font</string>
+    <string name="reader_share">Share</string>
+    <string name="reader_text_zoom_decrease">Decrease text size</string>
+    <string name="reader_text_zoom_increase">Increase text size</string>
+    <string name="reader_text_zoom_percent">%1$d%%</string>
+    <string name="reader_theme_group">Reader theme</string>
+    <string name="reader_back">Back</string>
+    <string name="reader_image_description">Article image</string>
+
+    <!-- Browser Toolbar & Web Container -->
+    <string name="browser_back">Back</string>
+    <string name="browser_forward">Forward</string>
+    <string name="browser_refresh">Refresh</string>
+    <string name="browser_stop">Stop loading</string>
+    <string name="browser_bookmarks">Bookmarks</string>
+    <string name="browser_quick_settings">Quick Settings</string>
+    <string name="browser_more_options">More options</string>
+    <string name="browser_reader_mode">Reader Mode</string>
+    <string name="browser_reader_available">Reader Mode available</string>
+    <string name="browser_untitled_page">Untitled</string>
+    <string name="browser_default_lite_app">Lite App</string>
+    <string name="browser_loading_progress">Loading %1$d%%</string>
+
+    <!-- Find in Page -->
+    <string name="find_in_page">Find in Page</string>
+    <string name="find_in_page_hint">Find in page</string>
+    <string name="find_in_page_previous">Previous match</string>
+    <string name="find_in_page_next">Next match</string>
+    <string name="find_in_page_close">Close find in page</string>
+    <string name="find_in_page_match_count">%1$d/%2$d</string>
+
+    <!-- Bookmarks & Quick Settings Drawers -->
+    <string name="bookmarks_drawer_title">Bookmarks</string>
+    <string name="bookmark_this_page">Bookmark this page</string>
+    <string name="bookmarks_empty">No bookmarks saved yet.</string>
+    <string name="bookmark_delete">Remove bookmark</string>
+    <string name="quick_settings_title">Quick Settings</string>
+    <string name="quick_settings_display_section">Display &amp; Privacy</string>
+    <string name="quick_settings_actions_section">Actions</string>
+    <string name="lite_app_settings">Lite App Settings</string>
+    <string name="more_settings">More Settings</string>
+    <string name="quick_toggle_frameless">Frameless</string>
+    <string name="quick_toggle_fullscreen">Full-screen</string>
+    <string name="quick_toggle_dark_mode">Dark Mode</string>
+    <string name="day_night_mode_day">Day</string>
+    <string name="day_night_mode_night">Night</string>
+    <string name="day_night_mode_system">System</string>
+    <string name="quick_toggle_content_blocker">Content Blocker</string>
+    <string name="quick_toggle_block_popups">Block Popups</string>
+    <string name="quick_toggle_desktop_mode">Desktop Mode</string>
+    <string name="quick_user_agent_label">User-Agent</string>
+    <string name="quick_user_agent_picker_title">User-Agent</string>
+    <string name="quick_user_agent_oauth_override">OAuth auto-fallback active</string>
+    <string name="quick_user_agent_domain_rule_override">Domain rule: %1$s</string>
+    <string name="quick_text_zoom">Text Size</string>
+    <string name="quick_sandbox_label">Sandbox</string>
+    <string name="quick_settings_sandbox_section">Container &amp; Policies</string>
+    <string name="quick_action_contain_site">Contain this site…</string>
+    <string name="quick_action_wipe_session_now">Wipe Session Now</string>
+    <string name="quick_action_lock_now">Lock Now</string>
+    <string name="quick_policy_chip_proxy">%1$s Proxy</string>
+    <string name="quick_policy_chip_ephemeral">Ephemeral</string>
+    <string name="quick_policy_chip_flag_secure">FLAG_SECURE</string>
+    <string name="quick_policy_chip_locked">Locked</string>
+    <plurals name="quick_policy_chip_domain_rules">
+        <item quantity="one">%1$d Domain Rule</item>
+        <item quantity="other">%1$d Domain Rules</item>
+    </plurals>
+    <string name="quick_policy_chip_outbound_incognito">Outbound: Incognito</string>
+    <string name="quick_policy_chip_outbound_external">Outbound: Browser</string>
+    <string name="quick_policy_chip_outbound_blocked">Outbound: Block</string>
+    <string name="action_share">Share</string>
+    <string name="action_copy_url">Copy URL</string>
+    <string name="action_add_to_home_screen">Add to Home Screen</string>
+    <string name="action_search">Search</string>
+    <string name="action_open_in_browser">Open in Browser</string>
+    <string name="action_print">Print</string>
+    <string name="action_install_userscript">Install UserScript</string>
+    <string name="userscripts_section_title">UserScripts</string>
+    <string name="userscripts_expand">Expand UserScripts</string>
+    <string name="userscripts_collapse">Collapse UserScripts</string>
+    <string name="userscripts_empty">No compatible UserScripts installed.</string>
+
+    <!-- Error & Renderer Crash Overlay -->
+    <string name="error_page_title">Unable to load page</string>
+    <string name="browser_error_code">Error %1$d</string>
+    <string name="error_blocked_title">Page blocked</string>
+    <string name="error_blocked_content_blocker">Blocked by Content Blocker</string>
+    <string name="error_blocked_app_install">App installation links are disabled for this Lite App.</string>
+    <string name="error_blocked_non_http">Unsupported URL scheme was blocked.</string>
+    <string name="error_blocked_domain_containment_title">Blocked by Containment Policy</string>
+    <string name="error_blocked_domain_containment">This container\u2019s outbound policy prevents opening third-party links here.</string>
+    <string name="error_blocked_open_in_incognito">Open in Incognito</string>
+    <string name="error_blocked_proxy_unavailable_title">Proxy Unavailable</string>
+    <string name="error_blocked_proxy_unavailable">The configured proxy for this container is unreachable. Connections are blocked to prevent leaks.</string>
+    <string name="error_open_sandbox_policies">Open Sandbox Policies</string>
+    <string name="error_retry">Retry</string>
+    <string name="error_go_back">Go Back</string>
+    <string name="renderer_crash_title">Web page stopped responding</string>
+    <string name="renderer_crash_message">The browser renderer for this page exited unexpectedly.</string>
+    <string name="renderer_crash_reload">Reload Page</string>
+    <string name="renderer_crash_restart_window">Restart Window</string>
+
+    <!-- Interactive Dialogs & Modals -->
+    <string name="dialog_save">Save</string>
+    <string name="dialog_stay">Stay</string>
+    <string name="dialog_exit">Exit</string>
+    <string name="dialog_allow">Allow</string>
+    <string name="dialog_deny">Deny</string>
+    <string name="dialog_sign_in">Sign In</string>
+    <string name="dialog_download">Download</string>
+    <string name="dialog_install">Install</string>
+
+    <string name="http_auth_title">Authentication Required</string>
+    <string name="http_auth_subtitle">%1$s (%2$s)</string>
+    <string name="http_auth_username">Username</string>
+    <string name="http_auth_password">Password</string>
+
+    <string name="ssl_warning_title">Security Warning</string>
+    <string name="ssl_error_not_yet_valid">Certificate is not valid yet</string>
+    <string name="ssl_error_expired">Certificate has expired</string>
+    <string name="ssl_error_id_mismatch">Hostname does not match certificate</string>
+    <string name="ssl_error_untrusted">Certificate authority is not trusted</string>
+    <string name="ssl_error_date_invalid">Certificate date is invalid</string>
+    <string name="ssl_error_invalid">Certificate is invalid</string>
+    <string name="ssl_error_unknown">Unverified security certificate</string>
+    <string name="ssl_warning_description">The TLS certificate for %1$s could not be verified.</string>
+    <string name="ssl_warning_issued_to">Issued to: %1$s</string>
+    <string name="ssl_warning_issued_by">Issued by: %1$s</string>
+    <string name="ssl_warning_valid_dates">Valid: %1$s – %2$s</string>
+    <string name="ssl_warning_unavailable">Unavailable</string>
+    <string name="ssl_warning_fingerprint">SPKI SHA-256: %1$s</string>
+    <string name="ssl_warning_duration">Duration</string>
+    <string name="ssl_warning_proceed_once">Proceed once</string>
+    <string name="ssl_warning_proceed_remember">Proceed &amp; Remember</string>
+    <string name="ssl_warning_cancel_go_back">Cancel (Go Back)</string>
+    <string name="ssl_ttl_15m">15 min</string>
+    <string name="ssl_ttl_30m">30 min</string>
+    <string name="ssl_ttl_1h">1 hour</string>
+    <string name="ssl_ttl_3h">3 hours</string>
+    <string name="ssl_ttl_6h">6 hours</string>
+    <string name="ssl_ttl_1d">1 day</string>
+    <string name="ssl_ttl_7d">7 days</string>
+
+    <string name="permission_title">Permission Request</string>
+    <string name="permission_message">%1$s requests access to %2$s.</string>
+    <string name="permission_category_location">Location</string>
+    <string name="permission_category_files">Files &amp; Storage</string>
+    <string name="permission_category_audio_video">Camera &amp; Microphone</string>
+    <string name="permission_remember">Remember for this Lite App</string>
+
+    <string name="download_confirm_title">Download File</string>
+    <string name="download_filename">File name</string>
+    <string name="download_mime_type">MIME type</string>
+    <string name="download_validation_error">File name and MIME type must not be blank.</string>
+    <string name="download_open_external">Open in Browser</string>
+    <string name="download_ephemeral_incognito_note">Private session download: stored temporarily inside Incognito and erased when Incognito closes.</string>
+
+    <string name="incognito_download_ready_title">Private Download Ready</string>
+    <string name="incognito_download_unnamed_file">Downloaded file</string>
+    <string name="incognito_download_ready_mime_type">Type: %1$s</string>
+    <string name="incognito_download_ready_cleanup_note">Stored temporarily inside Incognito and erased when Incognito closes.</string>
+    <string name="incognito_download_open">Open</string>
+    <string name="incognito_download_share">Share</string>
+
+    <string name="context_menu_link_title">Link Options</string>
+    <string name="context_menu_image_title">Image Options</string>
+
+    <string name="context_menu_open_in_app">Open in Lite App</string>
+    <string name="context_menu_open_in_browser">Open in Browser</string>
+    <string name="context_menu_reader_mode">Open in Reader Mode</string>
+    <string name="context_menu_copy_url">Copy Link URL</string>
+    <string name="context_menu_share">Share</string>
+    <string name="context_menu_save_image">Save Image</string>
+
+    <string name="exit_confirm_title">Exit %1$s?</string>
+    <string name="exit_confirm_message">Press Back again or tap Exit to close this window.</string>
+
+    <string name="search_dialog_title">Search %1$s</string>
+    <string name="search_query_hint">Search query</string>
+
+    <string name="add_bookmark_title">Add Bookmark</string>
+    <string name="bookmark_title_label">Title</string>
+    <string name="bookmark_url_label">URL</string>
+    <string name="bookmark_validation_error">Enter a non-blank title and a valid HTTP or HTTPS URL.</string>
+
+    <string name="install_userscript_title">Install UserScript?</string>
+    <string name="install_userscript_message">Download and verify %1$s? Only compatible scripts without @require or privileged @grant directives are allowed.</string>
+
+    <string name="contain_site_title">Contain This Site</string>
+    <string name="contain_site_host_label">Host or wildcard pattern</string>
+    <string name="contain_site_exact_chip">Exact (%1$s)</string>
+    <string name="contain_site_wildcard_chip">Subdomains (%1$s)</string>
+    <string name="contain_site_validation_error">Enter a valid host or *.domain.tld wildcard.</string>
+    <string name="contain_site_lite_app_together_note">Also updates this Lite App\u2019s assigned container and relaunches if changed.</string>
+    <string name="contain_site_target_heading">Target Container</string>
+    <string name="contain_site_custom_containers_heading">Custom Containers</string>
+    <string name="contain_site_multi_profile_unsupported">Custom containers require WebView multi-profile support on this device.</string>
+    <string name="contain_site_confirm">Contain</string>
+
+    <!-- Lite App Settings: Common & Guards -->
+    <string name="settings_incognito_locked_title">Settings Unavailable in Incognito</string>
+    <string name="settings_incognito_locked_message">Per-Lite-App settings cannot be edited or saved in Incognito mode. Use Quick Settings for temporary session overrides.</string>
+    <string name="settings_unbound_message">No saved Lite App is active for editing.</string>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
+    <string name="settings_add">Add</string>
+    <string name="settings_edit">Edit</string>
+    <string name="settings_delete">Delete</string>
+    <string name="settings_test">Test</string>
+    <string name="settings_testing">Testing…</string>
+
+    <!-- Lite App Settings: Main Screen -->
+    <string name="settings_main_edit_identity">Edit</string>
+    <string name="settings_main_change_icon">Icon</string>
+    <string name="settings_main_switch_sandbox">Sandbox</string>
+    <string name="settings_section_general">Settings</string>
+    <string name="settings_section_endpoints">Endpoints</string>
+    <string name="settings_section_danger">Danger Zone</string>
+    <string name="settings_nav_behavior">Behavior</string>
+    <string name="settings_nav_behavior_desc">Display, JavaScript, images, and external link handling</string>
+    <string name="settings_nav_privacy">Privacy &amp; Permissions</string>
+    <string name="settings_nav_privacy_desc">Malware blocking, popups, cookies, and site permissions</string>
+    <string name="settings_nav_theme">Theme &amp; Appearance</string>
+    <string name="settings_nav_theme_desc">Toolbar color, dark mode, text size, icon, and reader font</string>
+    <string name="settings_nav_user_agent">User Agent</string>
+    <string name="settings_nav_tags">Tags</string>
+    <string name="settings_nav_tags_none">None</string>
+    <string name="settings_nav_tags_count" tools:ignore="PluralsCandidate">%1$d assigned</string>
+    <string name="settings_nav_content_blocker">Content Blocker</string>
+    <string name="settings_nav_content_blocker_summary">%1$s · %2$s hosts</string>
+    <string name="settings_endpoint_count_summary" tools:ignore="PluralsCandidate">%1$d configured</string>
+    <string name="settings_delete_lite_app">Delete Lite App</string>
+
+    <!-- Lite App Settings: Behavior -->
+    <string name="settings_behavior_title">Behavior</string>
+    <string name="settings_behavior_display_section">Display &amp; Interaction</string>
+    <string name="settings_behavior_full_screen">Full-screen</string>
+    <string name="settings_behavior_full_screen_desc">Hide system status and navigation bars while browsing</string>
+    <string name="settings_behavior_frameless">Frameless</string>
+    <string name="settings_behavior_frameless_desc">Hide the browser toolbar for an app-like viewport</string>
+    <string name="settings_behavior_pull_to_refresh">Pull-to-Refresh</string>
+    <string name="settings_behavior_pull_to_refresh_desc">Swipe down at the top of the page to reload</string>
+    <string name="settings_behavior_content_section">Web Content</string>
+    <string name="settings_behavior_javascript">JavaScript</string>
+    <string name="settings_behavior_javascript_desc">Allow pages to execute scripts</string>
+    <string name="settings_behavior_load_images">Load Images</string>
+    <string name="settings_behavior_load_images_desc">Fetch and display inline images on pages</string>
+    <string name="settings_behavior_save_data">Save-Data</string>
+    <string name="settings_behavior_save_data_desc">Send the Save-Data request header to reduce bandwidth usage</string>
+    <string name="settings_behavior_links_section">External Links Policy</string>
+    <string name="settings_open_links_in_app">Open links in Lite App</string>
+    <string name="settings_open_links_in_app_desc">Keep third-party HTTP/HTTPS links inside this window or popup</string>
+    <string name="settings_open_links_in_browser">Open external links in Browser</string>
+    <string name="settings_open_links_in_browser_desc">Hand off external-domain links to your default browser</string>
+    <string name="settings_behavior_allow_app_launches">Allow App Launches</string>
+    <string name="settings_behavior_allow_app_launches_desc">Allow intent:// and custom scheme links to open installed apps</string>
+    <string name="settings_behavior_allow_app_installs">Allow App Installs</string>
+    <string name="settings_behavior_allow_app_installs_desc">Allow app-store and package installer links</string>
+    <string name="settings_behavior_user_agent_section">Browser Identity</string>
+
+    <!-- Lite App Settings: Privacy & Permissions -->
+    <string name="settings_privacy_title">Privacy &amp; Permissions</string>
+    <string name="settings_privacy_blocking_section">Security &amp; Blocking</string>
+    <string name="settings_privacy_block_malware">Block Malware &amp; Trackers</string>
+    <string name="settings_privacy_block_malware_desc">Enable Content Blocker host filtering for this Lite App</string>
+    <string name="settings_privacy_block_popups">Block Popups</string>
+    <string name="settings_privacy_block_popups_desc">Prevent pages from opening secondary popup windows</string>
+    <string name="settings_privacy_block_third_party_cookies">Block Third-Party Cookies</string>
+    <string name="settings_privacy_block_third_party_cookies_desc">Restrict cross-site cookies inside this Lite App</string>
+    <string name="settings_privacy_manage_blocklists">Manage Content Blocker Lists</string>
+    <string name="settings_privacy_permissions_section">Site Permissions</string>
+    <string name="settings_privacy_reset_all_permissions">Reset All Permissions</string>
+    <string name="settings_permission_ask">Ask every time</string>
+    <string name="settings_permission_allow">Allow</string>
+    <string name="settings_permission_deny">Deny</string>
+
+    <!-- Lite App Settings: Theme & Appearance -->
+    <string name="settings_theme_title">Theme &amp; Appearance</string>
+    <string name="settings_theme_color_section">Theme Color</string>
+    <string name="settings_theme_dark_mode_section">Dark Mode Override</string>
+    <string name="settings_dark_mode_system_follow">System (Follow App)</string>
+    <string name="settings_dark_mode_system_following">Currently following app setting: %1$s</string>
+    <string name="settings_theme_allow_darkening">WebView Darkening</string>
+    <string name="settings_theme_allow_darkening_desc">Allow automatic algorithmic darkening on light web pages when night theme is active</string>
+    <string name="settings_theme_text_size_section">Text Size</string>
+    <string name="settings_theme_text_zoom_reset">Reset 100%</string>
+    <string name="settings_theme_appearance_extras_section">Icon, Fonts &amp; Palette</string>
+    <string name="settings_theme_app_icon">App Icon</string>
+    <string name="settings_theme_app_icon_custom">Custom PNG icon</string>
+    <string name="settings_theme_app_icon_monogram">Generated monogram</string>
+    <string name="settings_theme_reader_font">Reader Font</string>
+    <string name="settings_theme_material_you_desc">Inspect all active Material 3 color tokens and tap to copy hex</string>
+
+    <!-- Lite App Settings: User Agent -->
+    <string name="settings_ua_title">User Agent</string>
+    <string name="settings_ua_mobile_default">Mobile Default</string>
+    <string name="settings_ua_desktop_mode">Desktop Mode</string>
+    <string name="settings_ua_resolution_heading">Active Resolution Preview</string>
+    <string name="settings_ua_active_profile">Active profile: %1$s</string>
+    <string name="settings_ua_header_user_agent">User-Agent</string>
+    <string name="settings_ua_header_sec_ch_ua">Sec-CH-UA</string>
+    <string name="settings_ua_header_sec_ch_ua_mobile">Sec-CH-UA-Mobile</string>
+    <string name="settings_ua_header_sec_ch_ua_platform">Sec-CH-UA-Platform</string>
+    <string name="settings_ua_header_empty">—</string>
+    <string name="settings_ua_client_hints_not_overridden">Not overridden (non-Chromium; JS userAgentData hidden)</string>
+    <string name="settings_ua_js_sync_label">Navigator JS Sync</string>
+    <string name="settings_ua_js_sync_native">Native (no JS override)</string>
+    <string name="settings_ua_js_sync_active">Active (%1$s)</string>
+    <string name="settings_ua_js_sync_active_uadata_hidden">Active (%1$s; userAgentData hidden)</string>
+    <string name="settings_ua_desktop_override_note">Quick Settings Desktop Mode is overriding this profile</string>
+    <string name="settings_ua_builtin_section">Built-in Profiles</string>
+    <string name="settings_ua_mobile_default_desc">Matches device Chrome WebView user agent</string>
+    <string name="settings_ua_desktop_mode_desc">Requests desktop sites with desktop Client Hints</string>
+    <string name="settings_ua_presets_section">Presets</string>
+    <string name="settings_ua_search_label">Search presets</string>
+    <string name="settings_ua_search_placeholder">Filter by title or User-Agent</string>
+    <string name="settings_ua_search_clear_cd">Clear search</string>
+    <string name="settings_ua_filter_all">All</string>
+    <string name="settings_ua_filter_mobile">Mobile</string>
+    <string name="settings_ua_filter_desktop">Desktop</string>
+    <string name="settings_ua_filter_custom">Custom</string>
+    <string name="settings_ua_add_custom">Add Custom User Agent</string>
+    <string name="settings_ua_presets_empty">No user-agent presets loaded yet.</string>
+    <string name="settings_ua_presets_no_matches">No presets match the current search or category.</string>
+    <string name="settings_ua_clear_filters">Clear Filters</string>
+    <string name="settings_ua_source_custom">Custom</string>
+    <string name="settings_ua_source_bundled">Bundled</string>
+    <string name="settings_ua_edit_cd">Edit %1$s</string>
+    <string name="settings_ua_delete_cd">Delete %1$s</string>
+
+    <!-- Lite App Settings: Tags -->
+    <string name="settings_tags_title">Tags</string>
+    <string name="settings_tags_description">Assign tags to organize this Lite App in the home library.</string>
+    <string name="settings_tags_new_button">New Tag</string>
+    <string name="settings_tags_empty_title">No tags yet</string>
+    <string name="settings_tags_empty_message">Create a tag to group related Lite Apps together.</string>
+
+    <!-- Lite App Settings: Endpoints -->
+    <string name="settings_endpoints_bookmarks_title">Bookmarks</string>
+    <string name="settings_endpoints_bookmarks_desc">Saved links shown in the Bookmarks drawer for quick access inside this Lite App.</string>
+    <string name="settings_endpoints_bookmarks_url_hint">https://example.com/article</string>
+    <string name="settings_endpoints_bookmarks_empty">No bookmarks saved for this Lite App.</string>
+    <string name="settings_endpoints_bookmarks_add">Add Bookmark</string>
+
+    <string name="settings_endpoints_search_title">Search</string>
+    <string name="settings_endpoints_search_desc" formatted="false">Custom search URL template used by the Quick Settings Search action. Include %s where the search query should be inserted.</string>
+    <string name="settings_endpoints_search_url_hint" formatted="false">https://example.com/search?q=%s</string>
+    <string name="settings_endpoints_search_empty">No search endpoint configured.</string>
+    <string name="settings_endpoints_search_add">Add Search Endpoint</string>
+
+    <string name="settings_endpoints_feeds_title">Feeds</string>
+    <string name="settings_endpoints_feeds_desc">RSS or Atom syndication feeds checked during background sync. Must use HTTPS or loopback HTTP.</string>
+    <string name="settings_endpoints_feeds_url_hint">https://example.com/feed.xml</string>
+    <string name="settings_endpoints_feeds_empty">No RSS or Atom feeds configured.</string>
+    <string name="settings_endpoints_feeds_add">Add Feed</string>
+
+    <string name="settings_endpoints_monitors_title">Web Monitors</string>
+    <string name="settings_endpoints_monitors_desc">Web pages checked for updates during background sync. Optionally supply a CSS selector to target specific elements. Must use HTTPS or loopback HTTP.</string>
+    <string name="settings_endpoints_monitors_url_hint">https://example.com/updates</string>
+    <string name="settings_endpoints_monitors_empty">No web monitors configured.</string>
+    <string name="settings_endpoints_monitors_add">Add Web Monitor</string>
+    <string name="settings_endpoints_monitor_selector_hint">Optional CSS selector (e.g. article h2 a) scopes extracted entries.</string>
+    <string name="settings_endpoints_selector_badge">Selector: %1$s</string>
+
+    <string name="settings_endpoints_share_title">Share</string>
+    <string name="settings_endpoints_share_desc" formatted="false">Custom share target URL template. Use %s for full shared text, %u for extracted URL, and %t for remaining title text.</string>
+    <string name="settings_endpoints_share_url_hint" formatted="false">https://example.com/share?url=%u&amp;title=%t</string>
+    <string name="settings_endpoints_share_empty">No share target endpoints configured.</string>
+    <string name="settings_endpoints_share_add">Add Share Endpoint</string>
+
+    <string name="settings_endpoints_discovered_feeds_heading">Discovered on This Page</string>
+    <string name="settings_endpoints_feed_added">Added</string>
+    <string name="settings_endpoints_test_result_heading">Live Test Result</string>
+    <string name="settings_endpoints_test_running">Testing %1$s…</string>
+    <string name="settings_endpoints_test_no_entries">Parsed cleanly with 0 entries.</string>
+    <string name="settings_endpoints_placeholder_guide">Placeholders: %1$s</string>
+    <string name="settings_endpoints_delete_cd">Delete %1$s</string>
+
+    <!-- Lite App Settings: Content Blocker -->
+    <string name="settings_blocker_title">Content Blocker</string>
+    <string name="settings_blocker_enable_for_app">Enable Content Blocker for this Lite App</string>
+    <string name="settings_blocker_enable_for_app_desc">Applies active blocklists to subresources and third-party requests in this Lite App</string>
+    <string name="settings_blocker_catalog_heading">Global Blocklist Catalog</string>
+
+    <!-- Lite App Settings: In-Window Modals -->
+    <string name="settings_modal_edit_identity_title">Edit Lite App Identity</string>
+    <string name="settings_modal_identity_name_label">Name</string>
+    <string name="settings_modal_identity_url_label">Start URL</string>
+
+    <string name="settings_modal_icon_title">Lite App Icon</string>
+    <string name="settings_modal_icon_pick_device">Choose Image from Device</string>
+    <string name="settings_modal_icon_pick_device_desc">Import a photo or icon up to 512×512 PNG</string>
+    <string name="settings_modal_icon_use_page_favicon">Use Discovered Page Icon</string>
+    <string name="settings_modal_icon_reset_monogram">Reset to Monogram</string>
+    <string name="settings_modal_icon_reset_monogram_desc">Restore generated letter avatar using theme color</string>
+
+    <string name="settings_modal_delete_app_title">Delete Lite App?</string>
+    <string name="settings_modal_delete_app_message">Remove %1$s, all its bookmarks, endpoints, tag links, and custom icon? This action cannot be undone.</string>
+
+    <string name="settings_modal_ua_add_title">Add Custom User Agent</string>
+    <string name="settings_modal_ua_edit_title">Edit Custom User Agent</string>
+    <string name="settings_modal_ua_title_label">Title</string>
+    <string name="settings_modal_ua_value_label">User-Agent String</string>
+
+    <string name="settings_modal_add_tag_title">New Tag</string>
+    <string name="settings_modal_add_tag_label">Tag name</string>
+
+    <string name="settings_modal_endpoint_add_title">Add %1$s</string>
+    <string name="settings_modal_endpoint_edit_title">Edit %1$s</string>
+    <string name="settings_modal_endpoint_name_label">Name</string>
+    <string name="settings_modal_endpoint_url_label">URL</string>
+    <string name="settings_modal_endpoint_selector_label">CSS Selector (optional)</string>
+
+    <string name="settings_modal_delete_endpoint_title">Delete %1$s?</string>
+    <string name="settings_modal_delete_endpoint_message">Remove \"%1$s\" (%2$s)?</string>
+
+    <string name="settings_modal_delete_blocklist_title">Delete Blocklist?</string>
+    <string name="settings_modal_delete_blocklist_message">Remove custom blocklist \"%1$s\" (%2$s) and reload the Content Blocker engine?</string>
+
+    <!-- Lite App Settings: Validation Errors (SettingsValidationError) -->
+    <string name="settings_error_name_blank">Name must not be blank.</string>
+    <string name="settings_error_name_too_long">Name must be 128 characters or fewer.</string>
+    <string name="settings_error_url_invalid">Enter a valid HTTP or HTTPS URL without spaces or userinfo.</string>
+    <string name="settings_error_url_https_or_loopback">URL must use https:// or loopback http:// (localhost, 127.0.0.1, ::1).</string>
+    <string name="settings_error_theme_hex_invalid">Enter an opaque #RGB or #RRGGBB hex color.</string>
+    <string name="settings_error_selector_too_long">CSS selector must be 256 characters or fewer.</string>
+    <string name="settings_error_endpoint_duplicate">An endpoint with this URL already exists for this role.</string>
+    <string name="settings_error_blocklist_duplicate">A blocklist with this source URL already exists.</string>
+    <string name="settings_error_blocklist_fetch_failed">Unable to fetch or parse the blocklist hosts file.</string>
+    <string name="settings_error_blocklist_empty_hosts">No valid blocklist hosts were found in that file.</string>
+    <string name="settings_error_ua_title_blank">User-Agent preset title must not be blank.</string>
+    <string name="settings_error_ua_title_too_long">User-Agent preset title must be 128 characters or fewer.</string>
+    <string name="settings_error_ua_blank">User-Agent string must not be blank.</string>
+    <string name="settings_error_ua_too_long">User-Agent string must be 512 characters or fewer.</string>
+    <string name="settings_error_ua_duplicate">A preset with this User-Agent string already exists.</string>
+    <string name="settings_error_tag_blank">Tag name must not be blank.</string>
+    <string name="settings_error_tag_too_long">Tag name must be 64 characters or fewer.</string>
+    <string name="settings_error_tag_control_chars">Tag name must not contain control characters.</string>
+
+    <!-- Lite App Settings: Toast Messages (SettingsToastKey) -->
+    <string name="settings_toast_identity_saved">Lite App details saved.</string>
+    <string name="settings_toast_icon_updated">Icon updated.</string>
+    <string name="settings_toast_icon_reset">Icon reset to monogram.</string>
+    <string name="settings_toast_icon_pick_failed">Unable to load selected icon.</string>
+    <string name="settings_toast_ua_preset_saved">User-Agent preset saved.</string>
+    <string name="settings_toast_ua_preset_deleted">User-Agent preset deleted.</string>
+    <string name="settings_toast_tag_added">Tag added.</string>
+    <string name="settings_toast_tag_added_named">Added tag %1$s.</string>
+    <string name="settings_toast_endpoint_saved">Endpoint saved.</string>
+    <string name="settings_toast_endpoint_saved_named">Saved %1$s.</string>
+    <string name="settings_toast_endpoint_deleted">Endpoint deleted.</string>
+    <string name="settings_toast_endpoint_deleted_named">Deleted %1$s.</string>
+    <string name="settings_toast_blocklist_added">Blocklist added.</string>
+    <string name="settings_toast_blocklist_added_named">Added blocklist %1$s.</string>
+    <string name="settings_toast_blocklist_deleted">Blocklist deleted.</string>
+    <string name="settings_toast_blocklist_deleted_named">Deleted blocklist %1$s.</string>
+    <string name="settings_toast_blocklist_refreshed">Blocklists refreshed.</string>
+    <string name="settings_toast_hex_copied">Copied hex color to clipboard.</string>
+    <string name="settings_toast_hex_copied_value">Copied %1$s to clipboard.</string>
+    <string name="settings_toast_incognito_locked">Settings cannot be saved in Incognito mode.</string>
+    <string name="settings_toast_invalid_input">Invalid input.</string>
+
+    <!-- Browser Toast Messages (BrowserToastKey) -->
+    <string name="toast_url_copied">URL copied to clipboard.</string>
+    <string name="toast_bookmark_added">Bookmark added.</string>
+    <string name="toast_bookmark_already_exists">Bookmark already exists.</string>
+    <string name="toast_bookmark_invalid">Enter a valid bookmark title and URL.</string>
+    <string name="toast_bookmark_incognito_disabled">Bookmarks cannot be modified in Incognito mode.</string>
+    <string name="toast_userscript_incognito_disabled">UserScripts cannot be installed in Incognito mode.</string>
+    <string name="toast_userscript_installed">Installed UserScript: %1$s</string>
+    <string name="toast_userscript_installed_generic">UserScript installed.</string>
+    <string name="toast_userscript_install_failed">Failed to install UserScript.</string>
+    <string name="toast_userscript_invalid_url">Invalid UserScript URL.</string>
+    <string name="toast_permission_denied_location">Location permission denied.</string>
+    <string name="toast_permission_denied_files">Files permission denied.</string>
+    <string name="toast_permission_denied_audio_video">Camera or microphone permission denied.</string>
+    <string name="toast_download_completed">Downloaded %1$s</string>
+    <string name="toast_download_completed_generic">Download complete.</string>
+    <string name="toast_download_failed">Download failed: %1$s</string>
+    <string name="toast_download_failed_generic">Download failed.</string>
+    <string name="toast_external_browser_unavailable">No external browser available.</string>
+    <string name="toast_content_viewer_unavailable">No app available to handle this file.</string>
+    <string name="toast_invalid_url">Invalid URL.</string>
+    <string name="toast_search_invalid">Invalid search URL.</string>
+    <string name="toast_multi_profile_unsupported_incognito">Custom containers are unsupported on this WebView; opened in Incognito.</string>
+    <string name="toast_site_contained">Site contained.</string>
+    <string name="toast_site_contained_host">Contained %1$s.</string>
+    <string name="toast_session_wiped">Session data wiped.</string>
+    <string name="toast_biometric_lock_required">Device lock or biometric authentication is required to unlock this container.</string>
+    <string name="toast_operation_failed">Operation failed.</string>
+</resources>

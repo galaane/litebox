@@ -1,0 +1,11 @@
+CREATE INDEX IF NOT EXISTS Entry_feedSourceUrl ON Entry(feedSourceUrl);
+CREATE INDEX IF NOT EXISTS Entry_acknowledgedAtMs ON Entry(acknowledgedAtMs) WHERE acknowledgedAtMs IS NULL;
+CREATE INDEX IF NOT EXISTS LiteAppTag_tagId ON LiteAppTag(tagId);
+
+DROP INDEX IF EXISTS LiteApp_key;
+DROP INDEX IF EXISTS Tag_name;
+
+DROP VIEW IF EXISTS LiteAppSubset;
+CREATE VIEW LiteAppSubset AS
+  SELECT name, displayOrder, startUrl, key, sandbox, themeColorHex
+  FROM LiteApp;

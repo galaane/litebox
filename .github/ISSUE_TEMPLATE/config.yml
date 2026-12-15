@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report (Private)
+    url: https://github.com/galaane/litebox/security/advisories/new
+    about: Please report WebView sandbox, TLS pinning, or encryption vulnerabilities privately instead of opening a public issue.

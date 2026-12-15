@@ -1,0 +1,62 @@
+name: Bug Report
+description: Report a bug in LiteBox
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Thank you for reporting an issue! For security-sensitive bugs (TLS overrides, sandbox escape,
+        `.litebox` encryption), please use GitHub Security Advisories instead of a public issue.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear summary of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Step-by-step instructions to reproduce the issue.
+      placeholder: |
+        1. Create a Lite App for ...
+        2. Assign sandbox ...
+        3. Tap ...
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: LiteBox Version
+      placeholder: "e.g. 1.0.0 (1)"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android & WebView Version
+      description: Android API/OS version and Android System WebView version.
+      placeholder: "e.g. Android 15 (arm64-v8a), System WebView 131.x"
+    validations:
+      required: true
+  - type: dropdown
+    id: sandbox
+    attributes:
+      label: Affected Process / Profile
+      options:
+        - Main Browser (:main)
+        - Named Sandbox (:sandbox.*)
+        - Custom Profile (profile.*)
+        - Incognito (:incognito)
+        - Admin / Settings (AdminActivity)
+        - Background Worker / Quick Settings Tile
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Additional context or redacted logs
+      description: Paste any relevant logcat output (remove personal URLs, passphrases, or tokens).
+      render: text

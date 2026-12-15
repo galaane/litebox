@@ -1,0 +1,22 @@
+{
+  "hosts": [
+    "accounts.google.com",
+    "login.microsoftonline.com",
+    "login.live.com",
+    "github.com",
+    "gitlab.com",
+    "appleid.apple.com",
+    "auth0.com",
+    "okta.com",
+    "login.yahoo.com",
+    "www.facebook.com",
+    "m.facebook.com",
+    "api.twitter.com",
+    "x.com",
+    "discord.com",
+    "slack.com",
+    "id.twitch.tv",
+    "accounts.spotify.com",
+    "www.reddit.com"
+  ]
+}
