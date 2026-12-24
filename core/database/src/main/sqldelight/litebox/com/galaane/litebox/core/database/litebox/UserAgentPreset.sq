@@ -1,0 +1,66 @@
+import com.galaane.litebox.core.model.UserAgentSource;
+
+CREATE TABLE UserAgentPreset (
+  _id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userAgent TEXT UNIQUE NOT NULL,
+  title TEXT NOT NULL,
+  source TEXT AS UserAgentSource NOT NULL
+);
+
+selectAll:
+SELECT _id, userAgent, title, source
+FROM UserAgentPreset
+ORDER BY source DESC, rowid ASC;
+
+selectById:
+SELECT _id, userAgent, title, source
+FROM UserAgentPreset
+WHERE _id = :id;
+
+getBundledPresets:
+SELECT _id, userAgent, title, source
+FROM UserAgentPreset
+WHERE source = 'BUNDLED'
+ORDER BY rowid ASC;
+
+getBundledPresetCount:
+SELECT COUNT(*)
+FROM UserAgentPreset
+WHERE source = 'BUNDLED';
+
+insertIgnore:
+INSERT OR IGNORE INTO UserAgentPreset(userAgent, title, source)
+VALUES (:userAgent, :title, :source);
+
+updateBundledTitle:
+UPDATE UserAgentPreset
+SET title = :title
+WHERE userAgent = :userAgent AND source = 'BUNDLED';
+
+insertUserPreset:
+INSERT INTO UserAgentPreset(userAgent, title, source)
+VALUES (:userAgent, :title, 'USER')
+ON CONFLICT(userAgent) DO UPDATE SET
+  title = excluded.title,
+  source = 'USER';
+
+updatePreset:
+UPDATE UserAgentPreset
+SET title = :title, userAgent = :userAgent
+WHERE _id = :id
+  AND source = 'USER'
+  AND NOT EXISTS (
+    SELECT 1 FROM UserAgentPreset AS existing
+    WHERE existing.userAgent = :userAgent AND existing._id != :id
+  );
+
+deletePresetById:
+DELETE FROM UserAgentPreset
+WHERE _id = :id AND source = 'USER';
+
+deleteBundledById:
+DELETE FROM UserAgentPreset
+WHERE _id = :id AND source = 'BUNDLED';
+
+changes:
+SELECT changes();

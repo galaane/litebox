@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_in_browser">Open in Browser</string>
+    <string name="reader_mode">Reader Mode</string>
+    <string name="share_with_other_app">Share with another app</string>
+    <string name="no_share_endpoints_configured">No Lite-Apps have Share endpoints configured.</string>
+    <string name="choose_lite_app">Choose a Lite-App</string>
+    <string name="no_lite_apps_found">No Lite-Apps found.</string>
+    <string name="cancel">Cancel</string>
+    <string name="pinned_shortcuts_unsupported">Pinned shortcuts are not supported by your launcher.</string>
+    <string name="share_to_lite_app">Share to Lite-App</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="sharedpref" path="com.galaane.litebox_preferences.xml" />
+        <include domain="file" path="userscripts" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="com.galaane.litebox_preferences.xml" />
+        <include domain="file" path="userscripts" />
+    </device-transfer>
+</data-extraction-rules>

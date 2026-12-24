@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-path name="external_files" path="." />
+    <files-path name="backup" path="backup/" />
+    <files-path name="userscripts" path="userscripts/" />
+    <cache-path name="incognito_downloads" path="sandboxes/incognito/downloads/" />
+    <cache-path name="ephemeral_downloads" path="ephemeral_downloads/" />
+</paths>

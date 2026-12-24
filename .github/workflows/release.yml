@@ -1,0 +1,145 @@
+name: Release APK & AAB
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build Signed Release APKs & AAB
+    runs-on: ubuntu-latest
+    env:
+      LITEBOX_KEYSTORE_BASE64: ${{ secrets.LITEBOX_KEYSTORE_BASE64 }}
+      LITEBOX_KEYSTORE_PASSWORD: ${{ secrets.LITEBOX_KEYSTORE_PASSWORD }}
+      LITEBOX_KEY_ALIAS: ${{ secrets.LITEBOX_KEY_ALIAS }}
+      LITEBOX_KEY_PASSWORD: ${{ secrets.LITEBOX_KEY_PASSWORD }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify signing secrets are configured
+        run: |
+          for var in LITEBOX_KEYSTORE_BASE64 LITEBOX_KEYSTORE_PASSWORD LITEBOX_KEY_ALIAS LITEBOX_KEY_PASSWORD; do
+            if [ -z "${!var:-}" ]; then
+              echo "Missing required repository secret: ${var}"
+              exit 1
+            fi
+          done
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Rust toolchain with Android targets
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+
+      - name: Install cargo-ndk v4.1.2
+        run: |
+          CARGO_NDK_VERSION="4.1.2"
+          TARBALL="${RUNNER_TEMP}/cargo-ndk-v${CARGO_NDK_VERSION}.tgz"
+          curl -fsSL \
+            "https://github.com/bbqsrc/cargo-ndk/releases/download/v${CARGO_NDK_VERSION}/cargo-ndk-x86_64-unknown-linux-musl-v${CARGO_NDK_VERSION}.tgz" \
+            -o "${TARBALL}"
+          echo "dc148bebbfcd7d5355e9858530d5a69c20ce69cf3268c54b9f63c60cb4c9a966  ${TARBALL}" | sha256sum -c -
+          mkdir -p "${HOME}/.cargo/bin"
+          tar -xzf "${TARBALL}" --strip-components=1 -C "${HOME}/.cargo/bin"
+          rm -f "${TARBALL}"
+          cargo ndk --version
+
+      - name: Install Android SDK 37.2, Build-Tools 36.0.0, and NDK 28.2.13676358
+        run: |
+          ANDROID_SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(command -v sdkmanager || find "${ANDROID_SDK_ROOT}/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "${SDKMANAGER}" ] || [ ! -x "${SDKMANAGER}" ]; then
+            echo "sdkmanager not found under ${ANDROID_SDK_ROOT}"
+            exit 1
+          fi
+          yes | "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" --licenses >/dev/null || true
+          "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" \
+            "platforms;android-37.2" \
+            "build-tools;36.0.0" \
+            "ndk;28.2.13676358"
+          echo "ANDROID_HOME=${ANDROID_SDK_ROOT}" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/28.2.13676358" >> "${GITHUB_ENV}"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Decode signing keystore and build signed Release APKs & AAB
+        run: |
+          KEYSTORE_PATH="${RUNNER_TEMP}/litebox-release.jks"
+          trap 'rm -f "${KEYSTORE_PATH}"' EXIT
+          printf '%s' "${LITEBOX_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
+          chmod 600 "${KEYSTORE_PATH}"
+
+          export LITEBOX_KEYSTORE_PATH="${KEYSTORE_PATH}"
+          ./gradlew :core:rustbridge:verify16KbAlignment testDebugUnitTest lintDebug :app:assembleRelease --console=plain
+
+          if [ -f "app/build/outputs/mapping/release/missing_rules.txt" ]; then
+            echo "Unexpected R8 missing_rules.txt generated:"
+            cat "app/build/outputs/mapping/release/missing_rules.txt"
+            exit 1
+          fi
+
+          ZIPALIGN="${ANDROID_HOME}/build-tools/36.0.0/zipalign"
+          APKSIGNER="${ANDROID_HOME}/build-tools/36.0.0/apksigner"
+          APKANALYZER="$(command -v apkanalyzer || find "${ANDROID_HOME}/cmdline-tools" -maxdepth 3 -type f -name apkanalyzer | sort -V | tail -n 1)"
+
+          mkdir -p dist
+          VERSION_TAG="${GITHUB_REF_NAME:-manual}"
+
+          for abi in arm64-v8a armeabi-v7a x86_64 universal; do
+            APK_IN="app/build/outputs/apk/release/app-${abi}-release.apk"
+            test -s "${APK_IN}"
+            "${ZIPALIGN}" -c -P 16 -v 4 "${APK_IN}" >/dev/null
+            "${APKSIGNER}" verify --print-certs "${APK_IN}"
+            APP_ID="$("${APKANALYZER}" manifest application-id "${APK_IN}")"
+            if [ "${APP_ID}" != "com.galaane.litebox" ]; then
+              echo "Unexpected applicationId for ${APK_IN}: ${APP_ID}"
+              exit 1
+            fi
+            cp "${APK_IN}" "dist/litebox-${VERSION_TAG}-${abi}.apk"
+          done
+
+          ./gradlew :app:bundleRelease --console=plain
+          if [ -f "app/build/outputs/mapping/release/missing_rules.txt" ]; then
+            echo "Unexpected R8 missing_rules.txt generated during bundleRelease:"
+            cat "app/build/outputs/mapping/release/missing_rules.txt"
+            exit 1
+          fi
+          AAB_IN="app/build/outputs/bundle/release/app-release.aab"
+          test -s "${AAB_IN}"
+          JARSIGNER_OUT="$(jarsigner -verify "${AAB_IN}")"
+          if ! printf '%s\n' "${JARSIGNER_OUT}" | grep -q "^jar verified\."; then
+            echo "Release AAB signature verification failed:"
+            printf '%s\n' "${JARSIGNER_OUT}"
+            exit 1
+          fi
+          cp "${AAB_IN}" "dist/litebox-${VERSION_TAG}.aab"
+
+          (cd dist && sha256sum *.apk *.aab > SHA256SUMS.txt)
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        with:
+          files: |
+            dist/*.apk
+            dist/*.aab
+            dist/SHA256SUMS.txt
+          generate_release_notes: true

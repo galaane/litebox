@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- UniFFI 0.33.0 guards java.lang.ref.Cleaner (API 33+) via Class.forName with UniffiJnaCleaner
+         fallback on API 32, and consumer-rules.pro carries -dontwarn java.lang.ref.Cleaner.
+         Keep NewApi strictly enforced on all hand-written Kotlin in :core:rustbridge. -->
+    <issue id="NewApi">
+        <ignore regexp=".*generated[/\\]uniffi[/\\]kotlin[/\\]uniffi[/\\]litebox_core[/\\]litebox_core\.kt$" />
+    </issue>
+</lint>

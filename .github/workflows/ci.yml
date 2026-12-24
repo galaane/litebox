@@ -1,0 +1,167 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust Core (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run Rust unit tests
+        run: cargo test --workspace
+
+  android:
+    name: Android (16 KB ELF, Unit Tests, Lint, APKs & AAB)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Rust toolchain with Android targets
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+
+      - name: Install cargo-ndk v4.1.2
+        run: |
+          CARGO_NDK_VERSION="4.1.2"
+          TARBALL="${RUNNER_TEMP}/cargo-ndk-v${CARGO_NDK_VERSION}.tgz"
+          curl -fsSL \
+            "https://github.com/bbqsrc/cargo-ndk/releases/download/v${CARGO_NDK_VERSION}/cargo-ndk-x86_64-unknown-linux-musl-v${CARGO_NDK_VERSION}.tgz" \
+            -o "${TARBALL}"
+          echo "dc148bebbfcd7d5355e9858530d5a69c20ce69cf3268c54b9f63c60cb4c9a966  ${TARBALL}" | sha256sum -c -
+          mkdir -p "${HOME}/.cargo/bin"
+          tar -xzf "${TARBALL}" --strip-components=1 -C "${HOME}/.cargo/bin"
+          rm -f "${TARBALL}"
+          cargo ndk --version
+
+      - name: Install Android SDK 37.2, Build-Tools 36.0.0, and NDK 28.2.13676358
+        run: |
+          ANDROID_SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(command -v sdkmanager || find "${ANDROID_SDK_ROOT}/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "${SDKMANAGER}" ] || [ ! -x "${SDKMANAGER}" ]; then
+            echo "sdkmanager not found under ${ANDROID_SDK_ROOT}"
+            exit 1
+          fi
+          yes | "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" --licenses >/dev/null || true
+          "${SDKMANAGER}" --sdk_root="${ANDROID_SDK_ROOT}" \
+            "platforms;android-37.2" \
+            "build-tools;36.0.0" \
+            "ndk;28.2.13676358"
+          echo "ANDROID_HOME=${ANDROID_SDK_ROOT}" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/28.2.13676358" >> "${GITHUB_ENV}"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Verify 16 KB ELF alignment for native libraries
+        run: ./gradlew :core:rustbridge:verify16KbAlignment --console=plain
+
+      - name: Run unit tests across all 12 modules and build Debug + Release APKs
+        run: ./gradlew testDebugUnitTest :app:assembleDebug :app:assembleRelease --console=plain
+
+      - name: Run Android lint checks across all 12 modules
+        run: ./gradlew lintDebug --console=plain
+
+      - name: Verify R8 missing rules, 16 KB APK zipalign, and manifest permissions
+        run: |
+          if [ -f "app/build/outputs/mapping/release/missing_rules.txt" ]; then
+            echo "Unexpected R8 missing_rules.txt generated:"
+            cat "app/build/outputs/mapping/release/missing_rules.txt"
+            exit 1
+          fi
+
+          ZIPALIGN="${ANDROID_HOME}/build-tools/36.0.0/zipalign"
+          APKANALYZER="$(command -v apkanalyzer || find "${ANDROID_HOME}/cmdline-tools" -maxdepth 3 -type f -name apkanalyzer | sort -V | tail -n 1)"
+
+          for abi in arm64-v8a armeabi-v7a x86_64 universal; do
+            DEBUG_APK="app/build/outputs/apk/debug/app-${abi}-debug.apk"
+            RELEASE_APK="app/build/outputs/apk/release/app-${abi}-release-unsigned.apk"
+            test -s "${DEBUG_APK}"
+            test -s "${RELEASE_APK}"
+            "${ZIPALIGN}" -c -P 16 -v 4 "${DEBUG_APK}" >/dev/null
+            "${ZIPALIGN}" -c -P 16 -v 4 "${RELEASE_APK}" >/dev/null
+          done
+
+          DEBUG_APP_ID="$("${APKANALYZER}" manifest application-id app/build/outputs/apk/debug/app-universal-debug.apk)"
+          if [ "${DEBUG_APP_ID}" != "com.galaane.litebox" ]; then
+            echo "Unexpected debug applicationId: ${DEBUG_APP_ID}"
+            exit 1
+          fi
+
+          RELEASE_APP_ID="$("${APKANALYZER}" manifest application-id app/build/outputs/apk/release/app-universal-release-unsigned.apk)"
+          if [ "${RELEASE_APP_ID}" != "com.galaane.litebox" ]; then
+            echo "Unexpected release applicationId: ${RELEASE_APP_ID}"
+            exit 1
+          fi
+
+          PERMS="$("${APKANALYZER}" manifest permissions app/build/outputs/apk/release/app-universal-release-unsigned.apk)"
+          echo "Release manifest permissions:"
+          echo "${PERMS}"
+          if echo "${PERMS}" | grep -iE "BILLING|gms|firebase"; then
+            echo "Disallowed commercial or telemetry permission found!"
+            exit 1
+          fi
+
+      - name: Build and verify Release Android App Bundle (AAB)
+        run: |
+          ./gradlew :app:bundleRelease --console=plain
+          if [ -f "app/build/outputs/mapping/release/missing_rules.txt" ]; then
+            echo "Unexpected R8 missing_rules.txt generated during bundleRelease:"
+            cat "app/build/outputs/mapping/release/missing_rules.txt"
+            exit 1
+          fi
+          test -s app/build/outputs/bundle/release/app-release.aab
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: litebox-universal-debug-apk
+          path: app/build/outputs/apk/debug/app-universal-debug.apk
+          retention-days: 14

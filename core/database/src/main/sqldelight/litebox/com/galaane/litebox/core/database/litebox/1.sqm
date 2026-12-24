@@ -1,0 +1,53 @@
+CREATE TABLE IF NOT EXISTS CustomSandboxProfile (
+  profileId TEXT PRIMARY KEY NOT NULL,
+  displayName TEXT NOT NULL,
+  colorHex TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  createdAtMs INTEGER NOT NULL,
+  updatedAtMs INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS SandboxPolicy (
+  sandboxId TEXT PRIMARY KEY NOT NULL,
+  proxyScheme TEXT,
+  proxyHost TEXT,
+  proxyPort INTEGER,
+  proxyBypassRules TEXT NOT NULL DEFAULT '[]',
+  proxyReverseBypass INTEGER NOT NULL DEFAULT 0,
+  ephemeral INTEGER NOT NULL DEFAULT 0,
+  flagSecure INTEGER NOT NULL DEFAULT 0,
+  requireAuth INTEGER NOT NULL DEFAULT 0,
+  authTimeoutSec INTEGER NOT NULL DEFAULT 300,
+  outboundMode TEXT NOT NULL DEFAULT 'ALLOW_ALL',
+  updatedAtMs INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS SandboxDomainRule (
+  hostPattern TEXT PRIMARY KEY NOT NULL,
+  sandboxId TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  createdAtMs INTEGER NOT NULL,
+  updatedAtMs INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS SandboxDomainRule_sandboxId ON SandboxDomainRule(sandboxId);
+
+CREATE TABLE IF NOT EXISTS DomainUserAgentRule (
+  hostPattern TEXT PRIMARY KEY NOT NULL,
+  userAgent TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  updatedAtMs INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS SslOverride (
+  sandboxId TEXT NOT NULL,
+  host TEXT NOT NULL,
+  spkiSha256 TEXT NOT NULL,
+  expiresAtMs INTEGER NOT NULL,
+  PRIMARY KEY (sandboxId, host, spkiSha256)
+);
+CREATE INDEX IF NOT EXISTS SslOverride_expiresAtMs ON SslOverride(expiresAtMs);
+
+CREATE TABLE IF NOT EXISTS SandboxActivity (
+  sandboxId TEXT PRIMARY KEY NOT NULL,
+  lastActiveMs INTEGER NOT NULL
+);

@@ -1,0 +1,83 @@
+import com.galaane.litebox.core.model.BlockListSource;
+
+CREATE TABLE BlockList (
+  _id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  sourceUrl TEXT UNIQUE NOT NULL,
+  enabled INTEGER,
+  updatedAtMs INTEGER,
+  hostCount INTEGER,
+  hosts TEXT,
+  source TEXT AS BlockListSource
+);
+
+getAllBlockLists:
+SELECT _id, name, sourceUrl, enabled, updatedAtMs, hostCount, source
+FROM BlockList
+ORDER BY _id ASC;
+
+getEnabledBlockLists:
+SELECT _id, name, sourceUrl, enabled, updatedAtMs, hostCount, source
+FROM BlockList
+WHERE enabled = 1
+ORDER BY _id ASC;
+
+getEnabledBlockListIds:
+SELECT _id
+FROM BlockList
+WHERE enabled = 1
+ORDER BY _id ASC;
+
+getBySourceUrl:
+SELECT _id, name, sourceUrl, enabled, updatedAtMs, hostCount, source
+FROM BlockList
+WHERE sourceUrl = :sourceUrl;
+
+getBlockListHostsLength:
+SELECT COALESCE(LENGTH(hosts), 0) AS chunkLength
+FROM BlockList
+WHERE _id = :id;
+
+getBlockListHostsChunk:
+SELECT SUBSTR(hosts, CAST(:offset AS INTEGER), CAST(:chunkSize AS INTEGER)) AS chunk
+FROM BlockList
+WHERE _id = :id;
+
+insertIgnore:
+INSERT OR IGNORE INTO BlockList(name, sourceUrl, enabled, updatedAtMs, hostCount, hosts, source)
+VALUES (:name, :sourceUrl, :enabled, :updatedAtMs, :hostCount, NULL, :source);
+
+updateBundledName:
+UPDATE BlockList
+SET name = :name
+WHERE _id = :id AND source = 'BUNDLED';
+
+backfillNullSource:
+UPDATE BlockList
+SET source = :source
+WHERE _id = :id AND source IS NULL;
+
+updateHosts:
+UPDATE BlockList
+SET hostCount = :hostCount, hosts = :hosts, updatedAtMs = :updatedAtMs
+WHERE _id = :id;
+
+updateUserRedirectUrl:
+UPDATE BlockList
+SET sourceUrl = :newSourceUrl
+WHERE _id = :id
+  AND source = 'USER'
+  AND NOT EXISTS (SELECT 1 FROM BlockList WHERE sourceUrl = :newSourceUrl);
+
+setEnabled:
+UPDATE BlockList
+SET enabled = :enabled
+WHERE _id = :id;
+
+deleteById:
+DELETE FROM BlockList
+WHERE _id = :id;
+
+deleteByIdAndSource:
+DELETE FROM BlockList
+WHERE _id = :id AND source = :source;

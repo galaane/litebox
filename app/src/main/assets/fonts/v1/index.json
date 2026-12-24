@@ -1,0 +1,19 @@
+{
+  "assets": [
+    {
+      "directory_name": "fonts",
+      "files": [
+        {
+          "url": "https://cdn.jsdelivr.net/gh/rsms/inter@v4.0/docs/font-files/Inter-Regular.ttf",
+          "md5": null,
+          "filename": "Inter-Regular.ttf"
+        },
+        {
+          "url": "https://cdn.jsdelivr.net/gh/liberationfonts/liberation-fonts@2.1.5/src/LiberationSerif-Regular.ttf",
+          "md5": null,
+          "filename": "LiberationSerif-Regular.ttf"
+        }
+      ]
+    }
+  ]
+}

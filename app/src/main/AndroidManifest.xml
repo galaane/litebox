@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:installLocation="auto">
+
+    <!-- 14 Permissions (zero commercial billing or telemetry permissions) -->
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
+    <uses-permission android:name="com.android.launcher.permission.UNINSTALL_SHORTCUT" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <!-- Custom Signature Permission -->
+    <permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+
+    <!-- 7 Hardware Features (Optional) -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Package & Intent Queries -->
+    <queries>
+        <package android:name="com.google.android.webview" />
+        <intent>
+            <action android:name="android.intent.action.PICK" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.REQUEST_SET_AUTOFILL_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="http" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="market" />
+        </intent>
+    </queries>
+
+    <application
+        android:name="com.galaane.litebox.LiteBoxApplication"
+        android:allowBackup="true"
+        android:allowTaskReparenting="true"
+        android:appCategory="productivity"
+        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+        android:backupInForeground="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_descriptor"
+        android:fullBackupOnly="true"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/app_icon"
+        android:label="@string/app_name"
+        android:largeHeap="true"
+        android:localeConfig="@xml/locale_config"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false">
+
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />
+
+        <uses-library android:name="android.test.runner" android:required="false" />
+        <uses-library android:name="android.test.base" android:required="false" />
+        <uses-library android:name="android.test.mock" android:required="false" />
+        <uses-library android:name="androidx.window.extensions" android:required="false" />
+        <uses-library android:name="androidx.window.sidecar" android:required="false" />
+
+        <!-- Browser & 20 Sandbox + Incognito Activities -->
+        <activity
+            android:name="com.galaane.litebox.BrowserActivity"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density"
+            android:documentLaunchMode="intoExisting"
+            android:enableOnBackInvokedCallback="true"
+            android:exported="false"
+            android:launchMode="singleInstancePerTask"
+            android:persistableMode="persistAcrossReboots"
+            android:resizeableActivity="true"
+            android:theme="@style/SplashTheme"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <activity android:name="com.galaane.litebox.IncognitoActivity" android:process=":incognito" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityRed" android:process=":sandbox.red" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityPink" android:process=":sandbox.pink" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityOrange" android:process=":sandbox.orange" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityYellow" android:process=":sandbox.yellow" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityGreen" android:process=":sandbox.green" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityLime" android:process=":sandbox.lime" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityCyan" android:process=":sandbox.cyan" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityBlue" android:process=":sandbox.blue" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityPurple" android:process=":sandbox.purple" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityBrown" android:process=":sandbox.brown" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityCrimson" android:process=":sandbox.crimson" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityViolet" android:process=":sandbox.violet" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityLavender" android:process=":sandbox.lavender" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityOlive" android:process=":sandbox.olive" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityIndigo" android:process=":sandbox.indigo" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityTeal" android:process=":sandbox.teal" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityAquamarine" android:process=":sandbox.aquamarine" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityBrick" android:process=":sandbox.brick" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityAmber" android:process=":sandbox.amber" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+        <activity android:name="com.galaane.litebox.BrowserActivityTangerine" android:process=":sandbox.tangerine" android:alwaysRetainTaskState="true" android:autoRemoveFromRecents="true" android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|locale|layoutDirection|density" android:documentLaunchMode="always" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="standard" android:persistableMode="persistNever" android:resizeableActivity="true" android:theme="@style/SplashTheme" android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <!-- Router, Admin, Share, Shortcut Config -->
+        <activity
+            android:name="com.galaane.litebox.WebActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@style/LiteBox.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.APP_BROWSER" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:scheme="about" />
+                <data android:scheme="javascript" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.galaane.litebox.AdminActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:exported="true"
+            android:launchMode="singleInstance"
+            android:resizeableActivity="true"
+            android:theme="@style/SplashTheme"
+            android:windowSoftInputMode="stateHidden|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/javascript" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.galaane.litebox.ShareActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:persistableMode="persistNever"
+            android:resizeableActivity="true"
+            android:theme="@style/LiteBox.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.galaane.litebox.WidgetConfigActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:resizeableActivity="true"
+            android:theme="@style/LiteBox.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Services, Receivers, Providers -->
+        <service
+            android:name="com.galaane.litebox.QuickSettingsTileService"
+            android:exported="true"
+            android:icon="@drawable/apps_close"
+            android:label="@string/close_all_lite_apps"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name="com.galaane.litebox.infra.AppPackageReplacedReceiver"
+            android:exported="true">
+            <intent-filter android:priority="1000">
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name="com.galaane.litebox.feeds.NotificationDismissReceiver"
+            android:exported="false" />
+
+        <provider
+            android:name="com.galaane.litebox.infra.AppFileProvider"
+            android:authorities="${applicationId}.provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_provider_paths" />
+        </provider>
+
+        <!-- Disable auto WorkManagerInitializer so :phoenix and :sandbox.* never touch WorkDatabase -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+    </application>
+</manifest>

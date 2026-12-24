@@ -1,0 +1,70 @@
+{
+  "scripts": [
+    {
+      "id": "scroll-to-top",
+      "name": "Scroll to Top Button",
+      "description": "Adds an accessible floating button to jump smoothly back to the top of long pages.",
+      "category": "Navigation",
+      "version": "1.0",
+      "author": "LiteBox",
+      "file_name": "scroll-to-top.user.js",
+      "match_summary": "https://*/*",
+      "source": "// ==UserScript==\n// @name Scroll to Top Button\n// @version 1.0\n// @description Adds an accessible floating button to jump smoothly back to the top of long pages.\n// @run-at document-idle\n// @match https://*/*\n// @grant none\n// ==/UserScript==\n\n(function () {\n    'use strict';\n    if (!document.body || document.getElementById('litebox-scroll-top-btn')) return;\n\n    var btn = document.createElement('button');\n    btn.id = 'litebox-scroll-top-btn';\n    btn.type = 'button';\n    btn.textContent = '\u2191';\n    btn.setAttribute('aria-label', 'Scroll to top');\n    btn.style.cssText = 'position:fixed;right:16px;bottom:20px;z-index:2147483647;width:48px;height:48px;border-radius:24px;border:1px solid rgba(255,255,255,0.25);background:#1b1f23;color:#ffffff;font-size:20px;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.3);';\n\n    btn.addEventListener('click', function () {\n        window.scrollTo({ top: 0, behavior: 'smooth' });\n    });\n\n    var updateVisibility = function () {\n        btn.style.display = window.scrollY > 360 ? 'flex' : 'none';\n    };\n\n    document.body.appendChild(btn);\n    window.addEventListener('scroll', updateVisibility, { passive: true });\n    updateVisibility();\n})();\n"
+    },
+    {
+      "id": "image-source-link",
+      "name": "Image Direct Link Helper",
+      "description": "Adds a subtle direct-link pill when focusing or hovering large images to open their source file.",
+      "category": "Media",
+      "version": "1.0",
+      "author": "LiteBox",
+      "file_name": "image-source-link.user.js",
+      "match_summary": "https://*/*",
+      "source": "// ==UserScript==\n// @name Image Direct Link Helper\n// @version 1.0\n// @description Adds a subtle direct-link pill when focusing or hovering large images to open their source file.\n// @run-at document-idle\n// @match https://*/*\n// @grant none\n// ==/UserScript==\n\n(function () {\n    'use strict';\n    if (!document.body || document.getElementById('litebox-image-link-pill')) return;\n\n    var pill = document.createElement('a');\n    pill.id = 'litebox-image-link-pill';\n    pill.textContent = 'Open Image';\n    pill.target = '_blank';\n    pill.rel = 'noopener noreferrer';\n    pill.style.cssText = 'position:fixed;z-index:2147483647;display:none;padding:6px 10px;border-radius:999px;background:rgba(20,24,28,0.88);color:#ffffff;font:600 12px/1.2 sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,0.28);';\n    document.body.appendChild(pill);\n\n    var hideTimer = 0;\n    var scheduleHide = function () {\n        window.clearTimeout(hideTimer);\n        hideTimer = window.setTimeout(function () {\n            pill.style.display = 'none';\n        }, 1200);\n    };\n\n    pill.addEventListener('mouseenter', function () { window.clearTimeout(hideTimer); });\n    pill.addEventListener('mouseleave', scheduleHide);\n\n    document.addEventListener('mouseover', function (event) {\n        var target = event.target;\n        if (!(target instanceof HTMLImageElement)) return;\n        var src = target.currentSrc || target.src || '';\n        if (!/^https?:/i.test(src)) return;\n        var rect = target.getBoundingClientRect();\n        if (rect.width < 200 || rect.height < 160) return;\n        window.clearTimeout(hideTimer);\n        pill.href = src;\n        pill.style.top = Math.max(8, rect.top + 8) + 'px';\n        pill.style.left = Math.max(8, rect.left + 8) + 'px';\n        pill.style.display = 'inline-block';\n        scheduleHide();\n    }, { passive: true });\n})();\n"
+    },
+    {
+      "id": "readable-typography",
+      "name": "Readable Article Measure",
+      "description": "Improves long-form readability with comfortable line height and measure on article blocks.",
+      "category": "Reading",
+      "version": "1.0",
+      "author": "LiteBox",
+      "file_name": "readable-typography.user.js",
+      "match_summary": "https://*/*",
+      "source": "// ==UserScript==\n// @name Readable Article Measure\n// @version 1.0\n// @description Improves long-form readability with comfortable line height and measure on article blocks.\n// @run-at document-idle\n// @match https://*/*\n// @grant none\n// ==/UserScript==\n\n(function () {\n    'use strict';\n    var head = document.head || document.documentElement;\n    if (!head || document.getElementById('litebox-readable-typography')) return;\n\n    var style = document.createElement('style');\n    style.id = 'litebox-readable-typography';\n    style.textContent = 'article p, main article p, [role=\"main\"] article p { line-height: 1.65 !important; max-width: 70ch; } article li, main article li { line-height: 1.6 !important; }';\n    head.appendChild(style);\n})();\n"
+    },
+    {
+      "id": "unstick-headers",
+      "name": "Unstick Fixed Headers",
+      "description": "Converts tall sticky or fixed top banners back into static blocks to free up reading space.",
+      "category": "Layout",
+      "version": "1.0",
+      "author": "LiteBox",
+      "file_name": "unstick-headers.user.js",
+      "match_summary": "https://*/*",
+      "source": "// ==UserScript==\n// @name Unstick Fixed Headers\n// @version 1.0\n// @description Converts tall sticky or fixed top banners back into static blocks to free up reading space.\n// @run-at document-idle\n// @match https://*/*\n// @grant none\n// ==/UserScript==\n\n(function () {\n    'use strict';\n    var candidates = document.querySelectorAll('header, nav, [role=\"banner\"]');\n    var maxBannerHeight = Math.max(120, window.innerHeight * 0.45);\n    for (var i = 0; i < candidates.length; i++) {\n        var el = candidates[i];\n        if (!(el instanceof HTMLElement)) continue;\n        var style = window.getComputedStyle(el);\n        if (style.position !== 'fixed' && style.position !== 'sticky') continue;\n        var rect = el.getBoundingClientRect();\n        if (rect.top <= 16 && rect.height >= 48 && rect.height <= maxBannerHeight) {\n            el.style.position = 'static';\n        }\n    }\n})();\n"
+    },
+    {
+      "id": "a11y-focus-ring",
+      "name": "Keyboard Focus Ring",
+      "description": "Ensures interactive links, buttons, and inputs always display a high-contrast focus outline.",
+      "category": "Accessibility",
+      "version": "1.0",
+      "author": "LiteBox",
+      "file_name": "a11y-focus-ring.user.js",
+      "match_summary": "*://*/*",
+      "source": "// ==UserScript==\n// @name Keyboard Focus Ring\n// @version 1.0\n// @description Ensures interactive links, buttons, and inputs always display a high-contrast focus outline.\n// @run-at document-idle\n// @match *://*/*\n// @grant none\n// ==/UserScript==\n\n(function () {\n    'use strict';\n    var head = document.head || document.documentElement;\n    if (!head || document.getElementById('litebox-a11y-focus-ring')) return;\n\n    var style = document.createElement('style');\n    style.id = 'litebox-a11y-focus-ring';\n    style.textContent = 'a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 3px solid #1976d2 !important; outline-offset: 2px !important; }';\n    head.appendChild(style);\n})();\n"
+    },
+    {
+      "id": "clean-print-view",
+      "name": "Clean Print Stylesheet",
+      "description": "Hides navigation chrome and sidebars when printing or exporting a page as PDF.",
+      "category": "Reading",
+      "version": "1.0",
+      "author": "LiteBox",
+      "file_name": "clean-print-view.user.js",
+      "match_summary": "*://*/*",
+      "source": "// ==UserScript==\n// @name Clean Print Stylesheet\n// @version 1.0\n// @description Hides navigation chrome and sidebars when printing or exporting a page as PDF.\n// @run-at document-idle\n// @match *://*/*\n// @grant none\n// ==/UserScript==\n\n(function () {\n    'use strict';\n    var head = document.head || document.documentElement;\n    if (!head || document.getElementById('litebox-clean-print')) return;\n\n    var style = document.createElement('style');\n    style.id = 'litebox-clean-print';\n    style.textContent = '@media print { nav, aside, footer, [role=\"banner\"], [role=\"navigation\"], [role=\"complementary\"] { display: none !important; } body { background: #ffffff !important; color: #111111 !important; } }';\n    head.appendChild(style);\n})();\n"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="admin_active_tasks_count">
+        <item quantity="one">%1$d active task</item>
+        <item quantity="other">%1$d active tasks</item>
+    </plurals>
+    <plurals name="admin_sandbox_assigned_apps">
+        <item quantity="one">%1$d Lite App</item>
+        <item quantity="other">%1$d Lite Apps</item>
+    </plurals>
+    <plurals name="admin_tag_assigned_apps">
+        <item quantity="one">%1$d Lite App</item>
+        <item quantity="other">%1$d Lite Apps</item>
+    </plurals>
+    <plurals name="admin_about_debug_taps_remaining">
+        <item quantity="one">%1$d more tap to open Diagnostics</item>
+        <item quantity="other">%1$d more taps to open Diagnostics</item>
+    </plurals>
+    <plurals name="admin_userscript_attached_apps">
+        <item quantity="one">%1$d Lite App</item>
+        <item quantity="other">%1$d Lite Apps</item>
+    </plurals>
+    <plurals name="admin_userscript_match_patterns_count">
+        <item quantity="one">%1$d match pattern</item>
+        <item quantity="other">%1$d match patterns</item>
+    </plurals>
+    <plurals name="admin_userscript_delete_attached_apps">
+        <item quantity="one">Delete \"%1$s\" (%2$s)? It is attached to %3$d Lite App and will be detached.</item>
+        <item quantity="other">Delete \"%1$s\" (%2$s)? It is attached to %3$d Lite Apps and will be detached.</item>
+    </plurals>
+    <plurals name="admin_backup_export_batch_summary">
+        <item quantity="one">Export %1$d Lite App into .litebox archives in a folder you choose.</item>
+        <item quantity="other">Export all %1$d Lite Apps into .litebox archives in a folder you choose.</item>
+    </plurals>
+    <plurals name="admin_restore_locked_archives_count">
+        <item quantity="one">%1$d encrypted .litebox archive requires a passphrase.</item>
+        <item quantity="other">%1$d encrypted .litebox archives require a passphrase.</item>
+    </plurals>
+    <plurals name="admin_restore_decoded_so_far_count">
+        <item quantity="one">%1$d unencrypted or unlocked archive is already ready.</item>
+        <item quantity="other">%1$d unencrypted or unlocked archives are already ready.</item>
+    </plurals>
+    <plurals name="admin_restore_preview_ready_count">
+        <item quantity="one">%1$d Lite App ready to restore.</item>
+        <item quantity="other">%1$d Lite Apps ready to restore.</item>
+    </plurals>
+    <plurals name="admin_restore_conflicts_count">
+        <item quantity="one">%1$d archive conflicts with an existing Lite App.</item>
+        <item quantity="other">%1$d archives conflict with existing Lite Apps.</item>
+    </plurals>
+    <plurals name="admin_backup_summary_exported_count">
+        <item quantity="one">Exported %1$d Lite App backup.</item>
+        <item quantity="other">Exported %1$d Lite App backups.</item>
+    </plurals>
+    <plurals name="admin_backup_summary_restored_count">
+        <item quantity="one">Restored %1$d Lite App.</item>
+        <item quantity="other">Restored %1$d Lite Apps.</item>
+    </plurals>
+    <plurals name="admin_backup_summary_skipped_count">
+        <item quantity="one">%1$d archive skipped.</item>
+        <item quantity="other">%1$d archives skipped.</item>
+    </plurals>
+    <plurals name="admin_sandbox_domain_rules_count">
+        <item quantity="one">%1$d Domain Rule</item>
+        <item quantity="other">%1$d Domain Rules</item>
+    </plurals>
+    <plurals name="admin_sandbox_delete_assigned_apps">
+        <item quantity="one">Delete \"%1$s\"? %2$d Lite App assigned to it will reset to Default.</item>
+        <item quantity="other">Delete \"%1$s\"? %2$d Lite Apps assigned to it will reset to Default.</item>
+    </plurals>
+    <plurals name="admin_sandbox_active_tasks_warning">
+        <item quantity="one">%1$d active task will be closed.</item>
+        <item quantity="other">%1$d active tasks will be closed.</item>
+    </plurals>
+</resources>
