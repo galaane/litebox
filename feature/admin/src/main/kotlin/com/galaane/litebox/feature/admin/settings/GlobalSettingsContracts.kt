@@ -30,19 +30,19 @@ val SEARCH_ENGINE_PRESETS: List<SearchEnginePreset> = listOf(
         queryUrlPrefix = "https://duckduckgo.com/?q=",
     ),
     SearchEnginePreset(
-        id = "startpage",
-        name = "Startpage",
-        queryUrlPrefix = "https://www.startpage.com/do/search?q=",
+        id = "brave",
+        name = "Brave Search",
+        queryUrlPrefix = "https://search.brave.com/search?q=",
     ),
     SearchEnginePreset(
-        id = "ecosia",
-        name = "Ecosia",
-        queryUrlPrefix = "https://www.ecosia.org/search?q=",
+        id = "bing",
+        name = "Bing",
+        queryUrlPrefix = "https://www.bing.com/search?q=",
     ),
     SearchEnginePreset(
-        id = "kagi",
-        name = "Kagi",
-        queryUrlPrefix = "https://kagi.com/search?q=",
+        id = "yandex",
+        name = "Yandex",
+        queryUrlPrefix = "https://yandex.com/search/?text=",
     ),
     SearchEnginePreset(
         id = "google",

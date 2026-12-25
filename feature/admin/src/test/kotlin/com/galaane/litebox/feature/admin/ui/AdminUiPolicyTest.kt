@@ -8,6 +8,7 @@ import com.galaane.litebox.core.model.ColorContrast
 import com.galaane.litebox.core.model.UserScriptLibraryItem
 import com.galaane.litebox.core.prefs.PrefsKeys
 import com.galaane.litebox.feature.admin.settings.SEARCH_ENGINE_PRESETS
+import com.galaane.litebox.feature.admin.settings.SearchEnginePreset
 import com.galaane.litebox.feature.admin.userscripts.TextFileEditorUiState
 import com.galaane.litebox.feature.admin.userscripts.UserScriptLibraryItemUi
 import org.junit.Assert.assertEquals
@@ -58,7 +59,35 @@ class AdminUiPolicyTest {
 
     @Test
     fun searchEnginePresets_allFiveUseHttpsAndDistinctIds() {
-        assertEquals(5, SEARCH_ENGINE_PRESETS.size)
+        val expected = listOf(
+            SearchEnginePreset(
+                id = "duckduckgo",
+                name = "DuckDuckGo",
+                queryUrlPrefix = "https://duckduckgo.com/?q=",
+            ),
+            SearchEnginePreset(
+                id = "brave",
+                name = "Brave Search",
+                queryUrlPrefix = "https://search.brave.com/search?q=",
+            ),
+            SearchEnginePreset(
+                id = "bing",
+                name = "Bing",
+                queryUrlPrefix = "https://www.bing.com/search?q=",
+            ),
+            SearchEnginePreset(
+                id = "yandex",
+                name = "Yandex",
+                queryUrlPrefix = "https://yandex.com/search/?text=",
+            ),
+            SearchEnginePreset(
+                id = "google",
+                name = "Google",
+                queryUrlPrefix = "https://google.com/search?q=",
+            ),
+        )
+        assertEquals(expected, SEARCH_ENGINE_PRESETS)
+        assertEquals(PrefsKeys.DEFAULT_SEARCH_QUERY_URL, SEARCH_ENGINE_PRESETS.last().queryUrlPrefix)
         for (preset in SEARCH_ENGINE_PRESETS) {
             assertTrue("Preset ${preset.id} must be non-blank", preset.id.isNotBlank())
             assertTrue("Preset ${preset.name} must be non-blank", preset.name.isNotBlank())
