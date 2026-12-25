@@ -60,7 +60,7 @@ representative of an online component.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the project team responsible for enforcement at
-hello.galan@outlook.co.id.
+galan.frediyanto@galaane.com.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All project maintainers are obligated to respect the privacy and security of the

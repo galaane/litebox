@@ -14,7 +14,7 @@ Report security issues privately via one of these channels:
 
 1. **GitHub Security Advisories** (preferred):
    <https://github.com/galaane/litebox/security/advisories/new>
-2. **Email**: `hello.galan@outlook.co.id`
+2. **Email**: `galan.frediyanto@galaane.com`
 
 When reporting, please include:
 
