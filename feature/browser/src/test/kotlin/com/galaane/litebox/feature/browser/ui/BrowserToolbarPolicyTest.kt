@@ -264,6 +264,26 @@ class BrowserToolbarPolicyTest {
     }
 
     @Test
+    fun resolveQuickSettingsReaderActionState_ignoresMainArticleReadyWhilePopupIsVisible() {
+        assertEquals(
+            QuickSettingsReaderActionState.HIDDEN,
+            resolveQuickSettingsReaderActionState(
+                isReaderArticleReady = true,
+                isCurrentUrlReaderEligible = false,
+                isPopupVisible = true,
+            ),
+        )
+        assertEquals(
+            QuickSettingsReaderActionState.ELIGIBLE,
+            resolveQuickSettingsReaderActionState(
+                isReaderArticleReady = true,
+                isCurrentUrlReaderEligible = true,
+                isPopupVisible = true,
+            ),
+        )
+    }
+
+    @Test
     fun resolveInitialUrlBarDraft_prefersDisplayedUrlAndFallsBackFromBlankOrAboutBlank() {
         assertEquals(
             "https://example.org/path",

@@ -107,8 +107,9 @@ internal enum class QuickSettingsReaderActionState {
 internal fun resolveQuickSettingsReaderActionState(
     isReaderArticleReady: Boolean,
     isCurrentUrlReaderEligible: Boolean,
+    isPopupVisible: Boolean = false,
 ): QuickSettingsReaderActionState = when {
-    isReaderArticleReady -> QuickSettingsReaderActionState.READY
+    isReaderArticleReady && !isPopupVisible -> QuickSettingsReaderActionState.READY
     isCurrentUrlReaderEligible -> QuickSettingsReaderActionState.ELIGIBLE
     else -> QuickSettingsReaderActionState.HIDDEN
 }
@@ -130,6 +131,7 @@ fun QuickSettingsDrawer(
     val readerActionState = resolveQuickSettingsReaderActionState(
         isReaderArticleReady = state.isReaderArticleReady,
         isCurrentUrlReaderEligible = state.isCurrentUrlReaderEligible,
+        isPopupVisible = state.popupVisible,
     )
     val showInstallUserScript = !state.isIncognito && state.pendingInstallUserScriptUrl != null
     val showUserScriptsSection = !state.isIncognito && state.userscriptsVisible
