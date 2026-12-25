@@ -214,13 +214,11 @@ class BrowserToolbarPolicyTest {
     }
 
     @Test
-    fun resolveQuickSettingsHeaderActions_keepsMinimizeAndCloseEnabledAcrossSavedTransientAndIncognito() {
+    fun resolveQuickSettingsHeaderActions_enablesLiteAppSettingsOnlyWhenPersistable() {
         assertEquals(
             QuickSettingsHeaderActionAvailability(
                 liteAppSettingsEnabled = true,
                 moreSettingsEnabled = true,
-                minimizeToHomeEnabled = true,
-                closeLiteAppEnabled = true,
             ),
             resolveQuickSettingsHeaderActions(canPersistSettings = true),
         )
@@ -228,10 +226,40 @@ class BrowserToolbarPolicyTest {
             QuickSettingsHeaderActionAvailability(
                 liteAppSettingsEnabled = false,
                 moreSettingsEnabled = true,
-                minimizeToHomeEnabled = true,
-                closeLiteAppEnabled = true,
             ),
             resolveQuickSettingsHeaderActions(canPersistSettings = false),
+        )
+    }
+
+    @Test
+    fun resolveQuickSettingsReaderActionState_distinguishesHiddenEligibleAndReady() {
+        assertEquals(
+            QuickSettingsReaderActionState.HIDDEN,
+            resolveQuickSettingsReaderActionState(
+                isReaderArticleReady = false,
+                isCurrentUrlReaderEligible = false,
+            ),
+        )
+        assertEquals(
+            QuickSettingsReaderActionState.ELIGIBLE,
+            resolveQuickSettingsReaderActionState(
+                isReaderArticleReady = false,
+                isCurrentUrlReaderEligible = true,
+            ),
+        )
+        assertEquals(
+            QuickSettingsReaderActionState.READY,
+            resolveQuickSettingsReaderActionState(
+                isReaderArticleReady = true,
+                isCurrentUrlReaderEligible = true,
+            ),
+        )
+        assertEquals(
+            QuickSettingsReaderActionState.READY,
+            resolveQuickSettingsReaderActionState(
+                isReaderArticleReady = true,
+                isCurrentUrlReaderEligible = false,
+            ),
         )
     }
 
