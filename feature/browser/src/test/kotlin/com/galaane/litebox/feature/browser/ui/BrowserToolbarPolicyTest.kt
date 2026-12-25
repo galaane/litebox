@@ -1,5 +1,6 @@
 package com.galaane.litebox.feature.browser.ui
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.galaane.litebox.core.model.SandboxPalette
 import org.junit.Assert.assertEquals
@@ -166,5 +167,57 @@ class BrowserToolbarPolicyTest {
             ),
             resolveQuickSettingsHeaderActions(canPersistSettings = false),
         )
+    }
+
+    @Test
+    fun resolveInitialUrlBarDraft_prefersDisplayedUrlAndFallsBackFromBlankOrAboutBlank() {
+        assertEquals(
+            "https://example.org/path",
+            resolveInitialUrlBarDraft(
+                displayedUrl = "  https://example.org/path  ",
+                startUrl = "https://start.example/",
+            ),
+        )
+        assertEquals(
+            "https://start.example/",
+            resolveInitialUrlBarDraft(
+                displayedUrl = "   ",
+                startUrl = "  https://start.example/  ",
+            ),
+        )
+        assertEquals(
+            "https://start.example/",
+            resolveInitialUrlBarDraft(
+                displayedUrl = "ABOUT:BLANK",
+                startUrl = "https://start.example/",
+            ),
+        )
+        assertEquals(
+            "",
+            resolveInitialUrlBarDraft(
+                displayedUrl = "about:blank",
+                startUrl = "  about:blank ",
+            ),
+        )
+        assertEquals(
+            "",
+            resolveInitialUrlBarDraft(displayedUrl = "", startUrl = null),
+        )
+    }
+
+    @Test
+    fun canSubmitUrlBarInput_rejectsBlankAndAcceptsNonBlankInput() {
+        assertFalse(canSubmitUrlBarInput(""))
+        assertFalse(canSubmitUrlBarInput("   \t\n  "))
+        assertTrue(canSubmitUrlBarInput("example.org"))
+        assertTrue(canSubmitUrlBarInput("  search query "))
+    }
+
+    @Test
+    fun resolveAddressPillBackground_improvesContrastForDarkAndLightInk() {
+        val forDarkInk = resolveAddressPillBackground(Color.Black)
+        val forLightInk = resolveAddressPillBackground(Color.White)
+        assertEquals(Color.White.copy(alpha = 0.18f), forDarkInk)
+        assertEquals(Color.Black.copy(alpha = 0.18f), forLightInk)
     }
 }

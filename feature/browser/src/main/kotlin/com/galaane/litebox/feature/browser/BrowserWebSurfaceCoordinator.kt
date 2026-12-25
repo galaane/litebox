@@ -8,6 +8,7 @@ import com.galaane.litebox.core.webview.WebHitTestKind
 import com.galaane.litebox.core.webview.WebHitTestTarget
 import com.galaane.litebox.core.webview.WebNavigationError
 import com.galaane.litebox.core.webview.WebViewPageMetadataEvent
+import com.galaane.litebox.feature.browser.navigation.BrowserRoute
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -194,6 +195,8 @@ internal class BrowserWebSurfaceCoordinator(
     fun onPageBlocked(target: WebViewTarget, url: String, reason: PageBlockReason) {
         updateWebSurface(target) { surface ->
             surface.copy(
+                errorOverlay = null,
+                rendererCrash = null,
                 blockedReason = reason,
                 lastFailedUrl = url.ifBlank { surface.url },
                 isLoading = false,
@@ -349,7 +352,7 @@ internal class BrowserWebSurfaceCoordinator(
 
     fun onShowFullScreen(target: WebViewTarget = state.value.activeTarget) {
         html5FullscreenTarget = target
-        state.update { it.copy(html5Fullscreen = true) }
+        state.update { it.copy(html5Fullscreen = true, isUrlBarEditing = false) }
     }
 
     fun onHideFullScreen(target: WebViewTarget? = null) {
@@ -405,11 +408,50 @@ internal class BrowserWebSurfaceCoordinator(
         }
     }
 
+    fun openUrlBarEdit() {
+        val current = state.value
+        if (current.settings.frameless ||
+            current.html5Fullscreen ||
+            current.isSandboxLocked ||
+            current.currentRoute !is BrowserRoute.Web
+        ) {
+            return
+        }
+        if (current.findInPageVisible) {
+            closeFindInPage()
+        }
+        emitEffect(BrowserEffect.CloseDrawers)
+        state.update { it.copy(isUrlBarEditing = true) }
+    }
+
+    fun closeUrlBarEdit() {
+        state.update { if (it.isUrlBarEditing) it.copy(isUrlBarEditing = false) else it }
+    }
+
+    fun submitUrlBarInput(rawInput: String) {
+        closeUrlBarEdit()
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) return
+        emitEffect(BrowserEffect.LoadOmniboxInput(trimmed))
+    }
+
+    fun onOmniboxNavigationAccepted() {
+        pendingMainCrashReload = null
+        updateWebSurface(WebViewTarget.MAIN) { surface ->
+            if (surface.rendererCrash == null) surface else surface.copy(rendererCrash = null)
+        }
+        if (state.value.popupVisible) {
+            closePopupInternal()
+        }
+        onMainUrlLoadStarted()
+    }
+
     fun openFindInPage() {
         val target = state.value.activeTarget
         emitEffect(BrowserEffect.CloseDrawers)
         state.update {
             it.copy(
+                isUrlBarEditing = false,
                 findInPageVisible = true,
                 findTarget = target,
                 findQuery = "",

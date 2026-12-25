@@ -99,6 +99,29 @@ class BrowserWebViewCoordinatorTest {
     }
 
     @Test
+    fun ensureMainWebViewReadyForOmnibox_reinitializesWhenUnderlyingWebViewDestroyed() {
+        val mainSlot = FakeManagedWebViewPort()
+        val sink = FakeBrowserWebViewSink(
+            BrowserUiState(
+                isInitialized = true,
+                sandboxId = defaultId,
+                sandboxPolicy = SandboxPolicy(sandboxId = defaultId),
+                currentRoute = BrowserRoute.Web,
+                main = WebSurfaceUiState(url = "https://example.org"),
+            ),
+        )
+        val coordinator = createCoordinator(mainSlot = mainSlot, sink = sink)
+        coordinator.ensureMainWebViewInitialized(reloadOnRebind = false)
+        assertEquals(1, mainSlot.initializeCount)
+
+        // Simulate renderer crash destroying trackedWebView while coordinator still thinks it's initialized.
+        mainSlot.isLive = false
+        coordinator.ensureMainWebViewReadyForOmnibox()
+        assertEquals(2, mainSlot.initializeCount)
+        assertTrue(mainSlot.isLive)
+    }
+
+    @Test
     fun openAndClosePopupWindow_neverWipesSharedContainerStorage() {
         val mainSlot = FakeManagedWebViewPort()
         val popupSlot = FakeManagedWebViewPort()
@@ -269,13 +292,16 @@ class BrowserWebViewCoordinatorTest {
         private val onDestroy: (() -> Unit)? = null,
     ) : ManagedWebViewPort<Unit> {
         var initializeCount = 0
+        var isLive = true
         val loadedUrls = mutableListOf<String>()
+        val loadedOmniboxInputs = mutableListOf<String>()
         val restoredStates = mutableListOf<Any>()
         val livePolicyUpdates = mutableListOf<OutboundContainmentMode>()
         val destroyCalls = mutableListOf<Pair<Boolean, Boolean>>()
         val fileChooserResults = mutableListOf<Pair<Int, Any?>>()
         val wipeDiskAndSslFlags = mutableListOf<Boolean>()
 
+        override fun hasLiveWebView() = isLive
         override fun canGoBack() = false
         override fun canGoForward() = false
         override fun getWebViewScrollY() = 0
@@ -284,9 +310,14 @@ class BrowserWebViewCoordinatorTest {
         override fun setOnWebHitTestLongPressListener(listener: (WebHitTestTarget) -> Unit) = Unit
         override fun initialize(deps: Unit, config: CoreWebViewConfig, sink: WebViewSlotSink) {
             initializeCount++
+            isLive = true
         }
         override fun loadInput(url: String) {
             loadedUrls += url
+        }
+        override fun loadOmniboxInput(rawInput: String): com.galaane.litebox.core.webview.OmniboxLoadResult {
+            loadedOmniboxInputs += rawInput
+            return com.galaane.litebox.core.webview.OmniboxLoadResult.LOADED
         }
         override fun goBack() = Unit
         override fun goForward() = Unit

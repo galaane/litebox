@@ -110,6 +110,7 @@ data class BrowserUiState(
     val popup: WebSurfaceUiState? = null,
     val blockedResourceCount: Int = 0,
     val html5Fullscreen: Boolean = false,
+    val isUrlBarEditing: Boolean = false,
     val findInPageVisible: Boolean = false,
     val findTarget: WebViewTarget = WebViewTarget.MAIN,
     val findQuery: String = "",
@@ -167,6 +168,7 @@ data class BrowserUiState(
 /** One-shot side effects consumed by `BrowserActivity` and `NavHost`. */
 sealed interface BrowserEffect {
     data class LoadWebUrl(val target: WebViewTarget, val url: String) : BrowserEffect
+    data class LoadOmniboxInput(val rawInput: String) : BrowserEffect
     data class WebGoBack(val target: WebViewTarget) : BrowserEffect
     data class WebGoForward(val target: WebViewTarget) : BrowserEffect
     data class WebReload(val target: WebViewTarget) : BrowserEffect
@@ -218,6 +220,11 @@ sealed interface BrowserEvent {
     data object RetryFailedNavigation : BrowserEvent
     data object ReloadCrashedRenderer : BrowserEvent
     data object RestartWindow : BrowserEvent
+
+    // Inline URL Bar
+    data object OpenUrlBarEdit : BrowserEvent
+    data object CloseUrlBarEdit : BrowserEvent
+    data class SubmitUrlBarInput(val rawInput: String) : BrowserEvent
 
     // Find in Page
     data object OpenFindInPage : BrowserEvent

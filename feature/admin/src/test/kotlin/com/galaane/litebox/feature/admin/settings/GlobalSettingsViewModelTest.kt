@@ -252,6 +252,39 @@ class GlobalSettingsViewModelTest {
     }
 
     @Test
+    fun searchEnginePresets_updatedPresetsPersistAndLegacyUrlFallsBackToCustomDraft() = runTest(testDispatcher) {
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        val expectedPrefixes = listOf(
+            "https://search.brave.com/search?q=",
+            "https://www.bing.com/search?q=",
+            "https://yandex.com/search/?text=",
+        )
+        for (prefix in expectedPrefixes) {
+            vm.onEvent(GlobalSettingsEvent.OpenSearchEnginePicker)
+            assertTrue(vm.state.value.activeModal is GlobalSettingsModal.SearchEnginePicker)
+
+            vm.onEvent(GlobalSettingsEvent.SelectSearchEnginePreset(prefix))
+            advanceUntilIdle()
+            assertNull(vm.state.value.activeModal)
+            assertEquals(prefix, vm.state.value.searchQueryUrl)
+            assertEquals(prefix, prefsRepository.getSearchQueryUrl())
+        }
+
+        // Legacy removed preset remains preserved as customDraft in the picker on next launch.
+        val legacyStartpageUrl = "https://www.startpage.com/do/search?q="
+        prefsRepository.setSearchQueryUrl(legacyStartpageUrl)
+        val legacyVm = createViewModel()
+        advanceUntilIdle()
+        legacyVm.onEvent(GlobalSettingsEvent.OpenSearchEnginePicker)
+        val picker = legacyVm.state.value.activeModal as? GlobalSettingsModal.SearchEnginePicker
+        assertNotNull(picker)
+        assertEquals(legacyStartpageUrl, picker?.selectedOrCustomUrl)
+        assertEquals(legacyStartpageUrl, picker?.customDraft)
+    }
+
+    @Test
     fun notificationsControls_toggleFrequencyAndManualSync_rescheduleWorkManagerAndReportOutcome() =
         runTest(testDispatcher) {
             prefsRepository.setFeedNotificationsEnabled(false)

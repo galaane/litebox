@@ -79,6 +79,28 @@ internal class BrowserActivityEffectsHandler(
                 }
                 webViewCoordinator.slotFor(effect.target).loadInput(effect.url)
             }
+            is BrowserEffect.LoadOmniboxInput -> {
+                awaitProxyStartupBarrier()
+                awaitWebViewDependenciesReady()
+                awaitEphemeralCleanupBeforeMainInit()
+                val mainSlot = webViewCoordinator.slotFor(WebViewTarget.MAIN)
+                var result = mainSlot.loadOmniboxInput(effect.rawInput)
+                if (result == com.galaane.litebox.core.webview.OmniboxLoadResult.UNINITIALIZED) {
+                    webViewCoordinator.ensureMainWebViewReadyForOmnibox()
+                    webViewCoordinator.consumeRestoredWebStateUrl()
+                    result = mainSlot.loadOmniboxInput(effect.rawInput)
+                }
+                when (result) {
+                    com.galaane.litebox.core.webview.OmniboxLoadResult.LOADED,
+                    com.galaane.litebox.core.webview.OmniboxLoadResult.BLOCKED,
+                    -> browserViewModel.onOmniboxNavigationAccepted()
+                    com.galaane.litebox.core.webview.OmniboxLoadResult.INVALID_SCHEME ->
+                        BrowserToastStrings.showToast(activity, BrowserToastKey.INVALID_URL)
+                    com.galaane.litebox.core.webview.OmniboxLoadResult.UNINITIALIZED ->
+                        BrowserToastStrings.showToast(activity, BrowserToastKey.OPERATION_FAILED)
+                    com.galaane.litebox.core.webview.OmniboxLoadResult.IGNORED -> Unit
+                }
+            }
             is BrowserEffect.WebGoBack -> webViewCoordinator.slotFor(effect.target).goBack()
             is BrowserEffect.WebGoForward -> webViewCoordinator.slotFor(effect.target).goForward()
             is BrowserEffect.WebReload -> webViewCoordinator.slotFor(effect.target).reload()

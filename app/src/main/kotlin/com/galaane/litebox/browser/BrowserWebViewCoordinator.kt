@@ -14,6 +14,7 @@ import com.galaane.litebox.core.webview.CoreWebViewConfig
 import com.galaane.litebox.core.webview.DownloadCompletionEvent
 import com.galaane.litebox.core.webview.DownloadRequest
 import com.galaane.litebox.core.webview.HttpAuthChallenge
+import com.galaane.litebox.core.webview.OmniboxLoadResult
 import com.galaane.litebox.core.webview.PageBlockReason
 import com.galaane.litebox.core.webview.SpecialUrlHandler
 import com.galaane.litebox.core.webview.SslCertificateInfo
@@ -59,6 +60,7 @@ internal interface WebViewSlotSink {
 
 /** Pure abstraction over a main or popup `CoreWebView` instance. */
 internal interface ManagedWebViewPort<D : Any> {
+    fun hasLiveWebView(): Boolean
     fun canGoBack(): Boolean
     fun canGoForward(): Boolean
     fun getWebViewScrollY(): Int
@@ -67,6 +69,7 @@ internal interface ManagedWebViewPort<D : Any> {
     fun setOnWebHitTestLongPressListener(listener: (WebHitTestTarget) -> Unit)
     fun initialize(deps: D, config: CoreWebViewConfig, sink: WebViewSlotSink)
     fun loadInput(url: String)
+    fun loadOmniboxInput(rawInput: String): OmniboxLoadResult
     fun goBack()
     fun goForward()
     fun reload()
@@ -215,6 +218,15 @@ internal class BrowserWebViewCoordinator<D : Any>(
     /** Persists main WebView state into [target] when initialized and non-ephemeral. */
     fun saveMainWebViewStateInto(target: Any): Boolean =
         mainWebViewInitialized && mainWebView.saveStateInto(target)
+
+    /** Ensures main `CoreWebView` is initialized and alive (reinitializing after a renderer crash) for omnibox navigation. */
+    fun ensureMainWebViewReadyForOmnibox(): Boolean {
+        if (mainWebViewInitialized && !mainWebView.hasLiveWebView()) {
+            mainWebViewInitialized = false
+            lastMainWebViewConfig = null
+        }
+        return ensureMainWebViewInitialized(reloadOnRebind = false)
+    }
 
     /** Ensures main `CoreWebView` is initialized and aligned with live container/sandbox policy. */
     fun ensureMainWebViewInitialized(reloadOnRebind: Boolean = true): Boolean {

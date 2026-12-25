@@ -249,4 +249,96 @@ class BrowserBackActionTest {
             ),
         )
     }
+
+    @Test
+    fun evaluate_urlBarEditing_precedenceBetweenFullscreenAndFindInPage() {
+        // Tier 1 (non-exit dialog), Tier 2 (drawer), Tier 3 (HTML5 fullscreen) beat urlBarEditing.
+        assertEquals(
+            BrowserBackAction.DismissDialog,
+            BrowserBackEvaluator.evaluate(
+                activeDialog = BrowserDialogState.SandboxPicker(Sandbox.DEFAULT, emptyMap()),
+                isDrawerOpen = false,
+                html5Fullscreen = false,
+                urlBarEditing = true,
+                findInPageVisible = true,
+                isOnWebRoute = true,
+                isReaderRoute = false,
+                hasMainWebLoaded = true,
+                popupVisible = true,
+                popupCanGoBack = true,
+                mainCanGoBack = true,
+                elapsedSinceFirstBackMs = null,
+            ),
+        )
+        assertEquals(
+            BrowserBackAction.CloseDrawers,
+            BrowserBackEvaluator.evaluate(
+                activeDialog = null,
+                isDrawerOpen = true,
+                html5Fullscreen = false,
+                urlBarEditing = true,
+                findInPageVisible = true,
+                isOnWebRoute = true,
+                isReaderRoute = false,
+                hasMainWebLoaded = true,
+                popupVisible = true,
+                popupCanGoBack = true,
+                mainCanGoBack = true,
+                elapsedSinceFirstBackMs = null,
+            ),
+        )
+        assertEquals(
+            BrowserBackAction.ExitHtml5FullScreen,
+            BrowserBackEvaluator.evaluate(
+                activeDialog = null,
+                isDrawerOpen = false,
+                html5Fullscreen = true,
+                urlBarEditing = true,
+                findInPageVisible = true,
+                isOnWebRoute = true,
+                isReaderRoute = false,
+                hasMainWebLoaded = true,
+                popupVisible = true,
+                popupCanGoBack = true,
+                mainCanGoBack = true,
+                elapsedSinceFirstBackMs = null,
+            ),
+        )
+        // Tier 4: urlBarEditing beats Find-in-Page, non-Web route, popup, main back, and ExitConfirm.
+        assertEquals(
+            BrowserBackAction.CloseUrlBarEdit,
+            BrowserBackEvaluator.evaluate(
+                activeDialog = BrowserDialogState.ExitConfirm("News"),
+                isDrawerOpen = false,
+                html5Fullscreen = false,
+                urlBarEditing = true,
+                findInPageVisible = true,
+                isOnWebRoute = false,
+                isReaderRoute = false,
+                hasMainWebLoaded = true,
+                popupVisible = true,
+                popupCanGoBack = true,
+                mainCanGoBack = true,
+                elapsedSinceFirstBackMs = 100L,
+            ),
+        )
+        // With urlBarEditing = false, Find-in-Page still wins.
+        assertEquals(
+            BrowserBackAction.CloseFindInPage,
+            BrowserBackEvaluator.evaluate(
+                activeDialog = null,
+                isDrawerOpen = false,
+                html5Fullscreen = false,
+                urlBarEditing = false,
+                findInPageVisible = true,
+                isOnWebRoute = true,
+                isReaderRoute = false,
+                hasMainWebLoaded = true,
+                popupVisible = true,
+                popupCanGoBack = true,
+                mainCanGoBack = true,
+                elapsedSinceFirstBackMs = null,
+            ),
+        )
+    }
 }
