@@ -294,4 +294,49 @@ class OmniboxNavigationPolicyTest {
             evaluate("boom-input", normalizeUrl = { _, _, _ -> error("boom") }),
         )
     }
+
+    @Test
+    fun evaluateOmniboxNavigation_proxyGateThrows_failsClosed() {
+        val throwingProxyGate = object : ProxyGateProvider {
+            override fun isProxyBlocked(): Boolean = error("proxy state unavailable")
+        }
+        val decision = evaluateOmniboxNavigation(
+            rawInput = "https://example.org",
+            searchTemplate = "https://search.brave.com/search?q=",
+            settings = CoreWebViewSettings(blockMalware = true),
+            contentBlocker = contentBlocker,
+            trackingCleaner = trackingCleaner,
+            proxyGate = throwingProxyGate,
+            normalizeUrl = ::rustNormalizeUrlOrSearch,
+            currentBlocker = { blockerEngine },
+        )
+        assertEquals(
+            OmniboxNavigationDecision.Blocked(
+                url = "https://example.org",
+                reason = PageBlockReason.PROXY_UNAVAILABLE,
+            ),
+            decision,
+        )
+    }
+
+    @Test
+    fun dispatchOmniboxDecision_blocked_stopsLoadingBeforeReportingBlock() {
+        val calls = mutableListOf<String>()
+        val result = dispatchOmniboxDecision(
+            decision = OmniboxNavigationDecision.Blocked(
+                url = "https://blockedsite.com/page",
+                reason = PageBlockReason.CONTENT_BLOCKER,
+                removedTrackingParamCount = 2,
+            ),
+            recordTrackingParamsRemoved = { calls += "tracking:$it" },
+            stopLoading = { calls += "stopLoading" },
+            onPageBlocked = { url, reason -> calls += "blocked:$url:$reason" },
+            onLoadUrl = { calls += "load:$it" },
+        )
+        assertEquals(OmniboxLoadResult.BLOCKED, result)
+        assertEquals(
+            listOf("tracking:2", "stopLoading", "blocked:https://blockedsite.com/page:CONTENT_BLOCKER"),
+            calls,
+        )
+    }
 }

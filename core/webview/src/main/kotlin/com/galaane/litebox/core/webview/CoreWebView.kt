@@ -584,16 +584,20 @@ class CoreWebView @JvmOverloads constructor(
         }
     }
 
+    /** Returns `true` when the underlying [TrackedWebView] is alive and has not been destroyed by a crash. */
+    fun hasLiveWebView(): Boolean = trackedWebView != null
+
     /**
      * Evaluates and loads manual URL bar [rawInput] inside the active container without ever
      * rendering raw HTML or routing out to another container/external browser.
      *
-     * Returns `false` when the WebView is uninitialized or [rawInput] fails HTTP(S) validation.
+     * Returns an explicit [OmniboxLoadResult] distinguishing uninitialized/crashed WebViews
+     * from rejected schemes so callers can recover cleanly without misleading toasts.
      */
-    fun loadOmniboxInput(rawInput: String): Boolean {
-        val webView = trackedWebView ?: return false
-        val cfg = config ?: return false
-        val deps = dependencies ?: return false
+    fun loadOmniboxInput(rawInput: String): OmniboxLoadResult {
+        val webView = trackedWebView ?: return OmniboxLoadResult.UNINITIALIZED
+        val cfg = config ?: return OmniboxLoadResult.UNINITIALIZED
+        val deps = dependencies ?: return OmniboxLoadResult.UNINITIALIZED
         webChromeClient?.cancelPendingFileChooser()
 
         val decision = evaluateOmniboxNavigation(
@@ -606,22 +610,17 @@ class CoreWebView @JvmOverloads constructor(
             normalizeUrl = normalizeUrlFn,
             currentBlocker = currentBlockerFn,
         )
-        return when (decision) {
-            OmniboxNavigationDecision.Ignore -> true
-            is OmniboxNavigationDecision.InvalidScheme -> false
-            is OmniboxNavigationDecision.Blocked -> {
-                recordTrackingParamsRemoved(deps, decision.removedTrackingParamCount)
-                callbacks.onPageBlocked(decision.url, decision.reason)
-                true
-            }
-            is OmniboxNavigationDecision.LoadUrl -> {
-                recordTrackingParamsRemoved(deps, decision.removedTrackingParamCount)
+        return dispatchOmniboxDecision(
+            decision = decision,
+            recordTrackingParamsRemoved = { count -> recordTrackingParamsRemoved(deps, count) },
+            stopLoading = { webView.stopLoading() },
+            onPageBlocked = { url, reason -> callbacks.onPageBlocked(url, reason) },
+            onLoadUrl = { url ->
                 lastUaSwitchDispatchedUrl = null
-                syncEffectiveProfileIfNeeded(webView, cfg, deps, decision.url)
-                webView.loadUrl(decision.url, extraHeaders)
-                true
-            }
-        }
+                syncEffectiveProfileIfNeeded(webView, cfg, deps, url)
+                webView.loadUrl(url, extraHeaders)
+            },
+        )
     }
 
     private fun recordTrackingParamsRemoved(deps: WebViewDependencies, count: Int) {

@@ -195,6 +195,8 @@ internal class BrowserWebSurfaceCoordinator(
     fun onPageBlocked(target: WebViewTarget, url: String, reason: PageBlockReason) {
         updateWebSurface(target) { surface ->
             surface.copy(
+                errorOverlay = null,
+                rendererCrash = null,
                 blockedReason = reason,
                 lastFailedUrl = url.ifBlank { surface.url },
                 isLoading = false,
@@ -430,11 +432,18 @@ internal class BrowserWebSurfaceCoordinator(
         closeUrlBarEdit()
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) return
+        emitEffect(BrowserEffect.LoadOmniboxInput(trimmed))
+    }
+
+    fun onOmniboxNavigationAccepted() {
+        pendingMainCrashReload = null
+        updateWebSurface(WebViewTarget.MAIN) { surface ->
+            if (surface.rendererCrash == null) surface else surface.copy(rendererCrash = null)
+        }
         if (state.value.popupVisible) {
             closePopupInternal()
         }
         onMainUrlLoadStarted()
-        emitEffect(BrowserEffect.LoadOmniboxInput(trimmed))
     }
 
     fun openFindInPage() {

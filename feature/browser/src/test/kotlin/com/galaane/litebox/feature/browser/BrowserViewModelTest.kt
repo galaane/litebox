@@ -3173,7 +3173,8 @@ class BrowserViewModelTest {
         assertFalse(vm.state.value.isUrlBarEditing)
         assertTrue(effects.none { it is BrowserEffect.LoadOmniboxInput })
 
-        // Non-blank submit trims input, closes popup, emits LoadOmniboxInput, preserves startUrl.
+        // Non-blank submit trims input, emits LoadOmniboxInput, preserves startUrl,
+        // and defers popup close until navigation is confirmed accepted (so rejected schemes keep popup open).
         vm.onCreatePopupWindow()
         assertTrue(vm.state.value.popupVisible)
         vm.onEvent(BrowserEvent.OpenUrlBarEdit)
@@ -3181,12 +3182,54 @@ class BrowserViewModelTest {
         vm.onEvent(BrowserEvent.SubmitUrlBarInput("  example.org/docs  "))
         advanceUntilIdle()
         assertFalse(vm.state.value.isUrlBarEditing)
-        assertFalse(vm.state.value.popupVisible)
-        assertTrue(effects.contains(BrowserEffect.ClosePopupWindow))
+        assertTrue(vm.state.value.popupVisible)
         assertTrue(effects.contains(BrowserEffect.LoadOmniboxInput("example.org/docs")))
         assertEquals(startUrl, vm.state.value.startUrl)
         assertEquals(startUrl, liteAppRepository.getByKey(key)?.startUrl)
+
+        effects.clear()
+        vm.onOmniboxNavigationAccepted()
+        advanceUntilIdle()
+        assertFalse(vm.state.value.popupVisible)
+        assertTrue(effects.contains(BrowserEffect.ClosePopupWindow))
         collectJob.cancel()
+    }
+
+    @Test
+    fun onPageBlocked_clearsStaleErrorOverlayAndRendererCrash() = runTest(testDispatcher) {
+        val key = "block-clear-01"
+        liteAppRepository.upsertLiteApp(
+            LiteApp(
+                key = key,
+                name = "BlockClear",
+                startUrl = "https://offline.example/",
+                settings = CoreWebViewSettings(),
+            ),
+        )
+        val vm = createViewModel()
+        vm.initialize(BrowserLaunchParams(liteAppKey = key, initialUrl = null, destination = BrowserDestination.WEB))
+        advanceUntilIdle()
+
+        vm.onNavigationError(
+            WebViewTarget.MAIN,
+            WebNavigationError(
+                url = "https://offline.example/",
+                errorCode = -2,
+                description = "ERR_INTERNET_DISCONNECTED",
+                unsupportedScheme = false,
+            ),
+        )
+        assertNotNull(vm.state.value.main.errorOverlay)
+
+        vm.onPageBlocked(WebViewTarget.MAIN, "https://blockedsite.example/", PageBlockReason.CONTENT_BLOCKER)
+        assertNull(vm.state.value.main.errorOverlay)
+        assertEquals(PageBlockReason.CONTENT_BLOCKER, vm.state.value.main.blockedReason)
+        assertEquals("https://blockedsite.example/", vm.state.value.main.lastFailedUrl)
+
+        vm.onRenderProcessGone(WebViewTarget.MAIN, didCrash = true, failingUrl = "https://crash.example/", reloadAction = {})
+        assertNotNull(vm.state.value.main.rendererCrash)
+        vm.onOmniboxNavigationAccepted()
+        assertNull(vm.state.value.main.rendererCrash)
     }
 
     @Test

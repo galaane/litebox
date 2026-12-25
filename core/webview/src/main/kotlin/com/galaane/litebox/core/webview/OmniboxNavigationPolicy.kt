@@ -110,8 +110,53 @@ internal fun evaluateOmniboxNavigation(
     )
 }
 
+/** Public outcome of executing a manual URL bar load inside `CoreWebView`. */
+enum class OmniboxLoadResult {
+    /** Valid HTTP(S) URL load was queued on the active WebView. */
+    LOADED,
+
+    /** Navigation was blocked by proxy fail-closed gate or Content Blocker (in-flight load stopped). */
+    BLOCKED,
+
+    /** Input was blank or whitespace-only and safely ignored. */
+    IGNORED,
+
+    /** Input could not be normalized to a valid `http://` or `https://` URL with a host. */
+    INVALID_SCHEME,
+
+    /** The underlying `WebView` is missing or uninitialized (e.g., before cold init or after renderer crash). */
+    UNINITIALIZED,
+}
+
+/** Dispatches an evaluated [OmniboxNavigationDecision], stopping in-flight loads before reporting blocks. */
+internal fun dispatchOmniboxDecision(
+    decision: OmniboxNavigationDecision,
+    recordTrackingParamsRemoved: (Int) -> Unit,
+    stopLoading: () -> Unit,
+    onPageBlocked: (String, PageBlockReason) -> Unit,
+    onLoadUrl: (String) -> Unit,
+): OmniboxLoadResult = when (decision) {
+    OmniboxNavigationDecision.Ignore -> OmniboxLoadResult.IGNORED
+    is OmniboxNavigationDecision.InvalidScheme -> OmniboxLoadResult.INVALID_SCHEME
+    is OmniboxNavigationDecision.Blocked -> {
+        if (decision.removedTrackingParamCount > 0) {
+            recordTrackingParamsRemoved(decision.removedTrackingParamCount)
+        }
+        stopLoading()
+        onPageBlocked(decision.url, decision.reason)
+        OmniboxLoadResult.BLOCKED
+    }
+    is OmniboxNavigationDecision.LoadUrl -> {
+        if (decision.removedTrackingParamCount > 0) {
+            recordTrackingParamsRemoved(decision.removedTrackingParamCount)
+        }
+        onLoadUrl(decision.url)
+        OmniboxLoadResult.LOADED
+    }
+}
+
 private fun isProxyBlockedSafe(proxyGate: ProxyGateProvider): Boolean =
-    runCatching { proxyGate.isProxyBlocked() }.getOrDefault(false)
+    runCatching { proxyGate.isProxyBlocked() }.getOrDefault(true)
 
 private fun isUrlBlockedSafe(contentBlocker: ContentBlockerEvaluator, url: String): Boolean =
     runCatching { contentBlocker.isUrlBlocked(url) }.getOrDefault(false)

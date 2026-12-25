@@ -500,6 +500,11 @@ class BrowserViewModel(
         webSurfaceCoordinator.onPageBlocked(target, url, reason)
     }
 
+    /** Finalizes UI state (closing popup, clearing crash overlay, resetting pending reload) once omnibox input is accepted. */
+    fun onOmniboxNavigationAccepted() {
+        webSurfaceCoordinator.onOmniboxNavigationAccepted()
+    }
+
     fun onNavigationError(target: WebViewTarget, error: WebNavigationError) {
         webSurfaceCoordinator.onNavigationError(target, error)
     }
