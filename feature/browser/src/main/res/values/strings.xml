@@ -31,6 +31,11 @@
     <string name="browser_untitled_page">Untitled</string>
     <string name="browser_default_lite_app">Lite App</string>
     <string name="browser_loading_progress">Loading %1$d%%</string>
+    <string name="browser_url_bar_hint">Search or enter address</string>
+    <string name="browser_url_bar_edit_cd">Edit address or search</string>
+    <string name="browser_url_bar_close_cd">Cancel editing address</string>
+    <string name="browser_url_bar_clear_cd">Clear address</string>
+    <string name="browser_url_bar_go_cd">Go</string>
 
     <!-- Find in Page -->
     <string name="find_in_page">Find in Page</string>
