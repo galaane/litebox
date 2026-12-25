@@ -113,6 +113,9 @@ class BrowserViewModel(
         emitEffect = ::emitEffect,
         onBeforeDialogChange = { replacingWith ->
             cancelUserAgentPickerJob()
+            if (replacingWith != null) {
+                webSurfaceCoordinator.closeUrlBarEdit()
+            }
             val shouldResetExitTimer = if (replacingWith == null) {
                 _state.value.activeDialog is BrowserDialogState.ExitConfirm
             } else {
@@ -216,7 +219,7 @@ class BrowserViewModel(
         sessionCoordinator.refreshFromPersistence(reloadWebView = reloadWebView)
     }
 
-    /** Evaluates 8-tier Back priority and dispatches the winning action; returns `true` when handled. */
+    /** Evaluates 9-tier Back priority and dispatches the winning action; returns `true` when handled. */
     fun handleBackPressed(isDrawerOpen: Boolean): Boolean {
         val current = _state.value
         val now = elapsedClock()
@@ -226,6 +229,7 @@ class BrowserViewModel(
             activeDialog = current.activeDialog,
             isDrawerOpen = isDrawerOpen,
             html5Fullscreen = current.html5Fullscreen,
+            urlBarEditing = current.isUrlBarEditing,
             findInPageVisible = current.findInPageVisible,
             isOnWebRoute = current.currentRoute is BrowserRoute.Web,
             isReaderRoute = current.currentRoute is BrowserRoute.Reader,
@@ -240,6 +244,7 @@ class BrowserViewModel(
             BrowserBackAction.DismissDialog -> promptCoordinator.dismissActiveDialog()
             BrowserBackAction.CloseDrawers -> emitEffect(BrowserEffect.CloseDrawers)
             BrowserBackAction.ExitHtml5FullScreen -> webSurfaceCoordinator.exitHtml5FullScreenFromBack()
+            BrowserBackAction.CloseUrlBarEdit -> webSurfaceCoordinator.closeUrlBarEdit()
             BrowserBackAction.CloseFindInPage -> webSurfaceCoordinator.closeFindInPage()
             BrowserBackAction.PopNavBackStack -> emitEffect(BrowserEffect.PopNavBackStack)
             BrowserBackAction.GoBackPopup -> emitEffect(BrowserEffect.WebGoBack(WebViewTarget.POPUP))
@@ -267,19 +272,31 @@ class BrowserViewModel(
             BrowserEvent.ReloadCrashedRenderer -> webSurfaceCoordinator.handleReloadCrashedRenderer()
             BrowserEvent.RestartWindow -> sessionCoordinator.handleRestartWindow()
 
+            BrowserEvent.OpenUrlBarEdit -> webSurfaceCoordinator.openUrlBarEdit()
+            BrowserEvent.CloseUrlBarEdit -> webSurfaceCoordinator.closeUrlBarEdit()
+            is BrowserEvent.SubmitUrlBarInput -> webSurfaceCoordinator.submitUrlBarInput(event.rawInput)
+
             BrowserEvent.OpenFindInPage -> webSurfaceCoordinator.openFindInPage()
             is BrowserEvent.UpdateFindQuery -> webSurfaceCoordinator.updateFindQuery(event.query)
             is BrowserEvent.FindNext -> emitEffect(BrowserEffect.FindNext(_state.value.findTarget, event.forward))
             BrowserEvent.CloseFindInPage -> webSurfaceCoordinator.closeFindInPage()
 
-            BrowserEvent.OpenBookmarksDrawer -> emitEffect(BrowserEffect.OpenStartDrawer)
+            BrowserEvent.OpenBookmarksDrawer -> {
+                webSurfaceCoordinator.closeUrlBarEdit()
+                emitEffect(BrowserEffect.OpenStartDrawer)
+            }
             is BrowserEvent.OpenBookmark -> handleOpenBookmark(event.url)
             BrowserEvent.PromptAddBookmark -> handlePromptAddBookmark()
             is BrowserEvent.ConfirmAddBookmark -> handleConfirmAddBookmark(event.title, event.url)
             is BrowserEvent.DeleteBookmark -> handleDeleteBookmark(event.endpointId)
 
-            is BrowserEvent.SetFrameless -> sessionCoordinator.persistQuickSetting(reload = false) {
-                it.copy(frameless = event.enabled)
+            is BrowserEvent.SetFrameless -> {
+                if (event.enabled) {
+                    webSurfaceCoordinator.closeUrlBarEdit()
+                }
+                sessionCoordinator.persistQuickSetting(reload = false) {
+                    it.copy(frameless = event.enabled)
+                }
             }
             is BrowserEvent.SetFullScreen -> sessionCoordinator.persistQuickSetting(reload = false) {
                 it.copy(fullScreen = event.enabled)

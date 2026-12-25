@@ -1,10 +1,11 @@
 package com.galaane.litebox.feature.browser
 
-/** Deterministic action produced by the 8-tier hardware Back evaluator in [BrowserBackEvaluator]. */
+/** Deterministic action produced by the 9-tier hardware Back evaluator in [BrowserBackEvaluator]. */
 sealed interface BrowserBackAction {
     data object DismissDialog : BrowserBackAction
     data object CloseDrawers : BrowserBackAction
     data object ExitHtml5FullScreen : BrowserBackAction
+    data object CloseUrlBarEdit : BrowserBackAction
     data object CloseFindInPage : BrowserBackAction
     data object PopNavBackStack : BrowserBackAction
     data object GoBackPopup : BrowserBackAction
@@ -15,9 +16,9 @@ sealed interface BrowserBackAction {
 }
 
 /**
- * Pure 8-tier Back priority evaluator matching LiteBox's browser layer hierarchy.
+ * Pure 9-tier Back priority evaluator matching LiteBox's browser layer hierarchy.
  *
- * Evaluates [BrowserDialogState.ExitConfirm] in Tier #8 rather than Tier #1 so a second hardware Back
+ * Evaluates [BrowserDialogState.ExitConfirm] in Tier #9 rather than Tier #1 so a second hardware Back
  * tap within [EXIT_DOUBLE_TAP_WINDOW_MS] cleanly exits the task (`finishOwnTaskOnly()`).
  */
 object BrowserBackEvaluator {
@@ -27,6 +28,7 @@ object BrowserBackEvaluator {
         activeDialog: BrowserDialogState?,
         isDrawerOpen: Boolean,
         html5Fullscreen: Boolean,
+        urlBarEditing: Boolean = false,
         findInPageVisible: Boolean,
         isOnWebRoute: Boolean,
         isReaderRoute: Boolean,
@@ -48,11 +50,15 @@ object BrowserBackEvaluator {
         if (html5Fullscreen) {
             return BrowserBackAction.ExitHtml5FullScreen
         }
-        // Tier 4: Close Find-in-Page toolbar and clear highlights.
+        // Tier 4: Cancel inline URL bar editing before closing Find-in-Page or navigating back.
+        if (urlBarEditing) {
+            return BrowserBackAction.CloseUrlBarEdit
+        }
+        // Tier 5: Close Find-in-Page toolbar and clear highlights.
         if (findInPageVisible) {
             return BrowserBackAction.CloseFindInPage
         }
-        // Tier 5: Pop NavHost overlay routes, or exit directly when launched cold into Reader.
+        // Tier 6: Pop NavHost overlay routes, or exit directly when launched cold into Reader.
         if (!isOnWebRoute) {
             return if (isReaderRoute && !hasMainWebLoaded) {
                 BrowserBackAction.ExitTask
@@ -60,7 +66,7 @@ object BrowserBackEvaluator {
                 BrowserBackAction.PopNavBackStack
             }
         }
-        // Tier 6: Navigate back inside popup window or close popup overlay.
+        // Tier 7: Navigate back inside popup window or close popup overlay.
         if (popupVisible) {
             return if (popupCanGoBack) {
                 BrowserBackAction.GoBackPopup
@@ -68,11 +74,11 @@ object BrowserBackEvaluator {
                 BrowserBackAction.ClosePopupWindow
             }
         }
-        // Tier 7: Navigate back inside primary WebView.
+        // Tier 8: Navigate back inside primary WebView.
         if (mainCanGoBack) {
             return BrowserBackAction.GoBackMain
         }
-        // Tier 8: Root Web screen double-tap exit guard (< 3_000 ms).
+        // Tier 9: Root Web screen double-tap exit guard (< 3_000 ms).
         if (activeDialog is BrowserDialogState.ExitConfirm) {
             return if (elapsedSinceFirstBackMs != null &&
                 elapsedSinceFirstBackMs in 0L until EXIT_DOUBLE_TAP_WINDOW_MS

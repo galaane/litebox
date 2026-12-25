@@ -67,6 +67,7 @@ internal interface ManagedWebViewPort<D : Any> {
     fun setOnWebHitTestLongPressListener(listener: (WebHitTestTarget) -> Unit)
     fun initialize(deps: D, config: CoreWebViewConfig, sink: WebViewSlotSink)
     fun loadInput(url: String)
+    fun loadOmniboxInput(rawInput: String): Boolean
     fun goBack()
     fun goForward()
     fun reload()

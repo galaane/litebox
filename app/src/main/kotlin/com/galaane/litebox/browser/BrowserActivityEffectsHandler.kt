@@ -79,6 +79,17 @@ internal class BrowserActivityEffectsHandler(
                 }
                 webViewCoordinator.slotFor(effect.target).loadInput(effect.url)
             }
+            is BrowserEffect.LoadOmniboxInput -> {
+                awaitProxyStartupBarrier()
+                awaitWebViewDependenciesReady()
+                awaitEphemeralCleanupBeforeMainInit()
+                webViewCoordinator.ensureMainWebViewInitialized(reloadOnRebind = false)
+                webViewCoordinator.consumeRestoredWebStateUrl()
+                val accepted = webViewCoordinator.slotFor(WebViewTarget.MAIN).loadOmniboxInput(effect.rawInput)
+                if (!accepted) {
+                    BrowserToastStrings.showToast(activity, BrowserToastKey.INVALID_URL)
+                }
+            }
             is BrowserEffect.WebGoBack -> webViewCoordinator.slotFor(effect.target).goBack()
             is BrowserEffect.WebGoForward -> webViewCoordinator.slotFor(effect.target).goForward()
             is BrowserEffect.WebReload -> webViewCoordinator.slotFor(effect.target).reload()

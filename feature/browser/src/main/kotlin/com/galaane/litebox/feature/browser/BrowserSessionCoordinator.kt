@@ -174,7 +174,12 @@ internal class BrowserSessionCoordinator(
 
     fun onRouteChanged(route: BrowserRoute) {
         val previousRoute = state.value.currentRoute
-        webSurfaceCoordinator.updateState { it.copy(currentRoute = route) }
+        webSurfaceCoordinator.updateState {
+            it.copy(
+                currentRoute = route,
+                isUrlBarEditing = if (route is BrowserRoute.Web) it.isUrlBarEditing else false,
+            )
+        }
         if (previousRoute.isSettingsRoute && route is BrowserRoute.Web && pendingWebReloadOnReturnToWeb) {
             pendingWebReloadOnReturnToWeb = false
             emitEffect(BrowserEffect.WebReload(WebViewTarget.MAIN))
@@ -209,7 +214,12 @@ internal class BrowserSessionCoordinator(
                 if (!current.canPersistSettings || current.currentRoute.isSettingsRoute) {
                     return@withLock
                 }
-                webSurfaceCoordinator.updateState { it.copy(currentRoute = BrowserRoute.MainSettings) }
+                webSurfaceCoordinator.updateState {
+                    it.copy(
+                        currentRoute = BrowserRoute.MainSettings,
+                        isUrlBarEditing = false,
+                    )
+                }
                 emitEffect(BrowserEffect.NavigateTo(BrowserRoute.MainSettings))
             }
         }
@@ -646,6 +656,7 @@ internal class BrowserSessionCoordinator(
                 customSandboxProfile = refreshed.customSandboxProfile,
                 sandboxPolicy = refreshed.sandboxPolicy,
                 isSandboxLocked = nextLocked,
+                isUrlBarEditing = if (nextLocked || resolvedSettings.frameless) false else latest.isUrlBarEditing,
                 customProfiles = refreshed.customProfiles,
                 domainRuleCount = refreshed.domainRuleCount,
                 supportsMultiProfile = refreshed.supportsMultiProfile,
@@ -699,7 +710,9 @@ internal class BrowserSessionCoordinator(
         }
 
         if (readerUrl != null) {
-            webSurfaceCoordinator.updateState { it.copy(currentRoute = BrowserRoute.Reader(readerUrl)) }
+            webSurfaceCoordinator.updateState {
+                it.copy(currentRoute = BrowserRoute.Reader(readerUrl), isUrlBarEditing = false)
+            }
             emitEffect(BrowserEffect.NavigateTo(BrowserRoute.Reader(readerUrl)))
             return
         }
@@ -709,14 +722,20 @@ internal class BrowserSessionCoordinator(
                 webSurfaceCoordinator.closePopupInternal()
             }
             if (current.currentRoute !is BrowserRoute.Web) {
-                webSurfaceCoordinator.updateState { it.copy(currentRoute = BrowserRoute.Web) }
+                webSurfaceCoordinator.updateState {
+                    it.copy(currentRoute = BrowserRoute.Web, isUrlBarEditing = false)
+                }
                 emitEffect(BrowserEffect.PopToWebRoute)
+            } else {
+                webSurfaceCoordinator.closeUrlBarEdit()
             }
             webSurfaceCoordinator.loadMainUrl(targetUrl)
         }
 
         if (openSettings) {
-            webSurfaceCoordinator.updateState { it.copy(currentRoute = BrowserRoute.MainSettings) }
+            webSurfaceCoordinator.updateState {
+                it.copy(currentRoute = BrowserRoute.MainSettings, isUrlBarEditing = false)
+            }
             emitEffect(BrowserEffect.NavigateTo(BrowserRoute.MainSettings))
         }
     }

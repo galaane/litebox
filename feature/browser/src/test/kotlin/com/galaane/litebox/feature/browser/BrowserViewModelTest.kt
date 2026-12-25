@@ -3115,6 +3115,145 @@ class BrowserViewModelTest {
             }
         }
 
+    @Test
+    fun urlBarEdit_toggleSubmitBackAndStartUrlPreservation() = runTest(testDispatcher) {
+        val key = "wiki-urlbar-01"
+        val startUrl = "https://wiki.example/"
+        liteAppRepository.upsertLiteApp(
+            LiteApp(
+                key = key,
+                name = "Wiki",
+                startUrl = startUrl,
+                settings = CoreWebViewSettings(),
+            ),
+        )
+        val vm = createViewModel()
+        val effects = mutableListOf<BrowserEffect>()
+        val collectJob = collectEffects(vm, effects)
+        vm.initialize(BrowserLaunchParams(liteAppKey = key, initialUrl = null, destination = BrowserDestination.WEB))
+        advanceUntilIdle()
+        vm.onPageFinished(WebViewTarget.MAIN, startUrl, "Wiki", canGoBack = true, canGoForward = false)
+
+        // Opening URL bar closes drawers and active Find-in-Page.
+        vm.onEvent(BrowserEvent.OpenFindInPage)
+        assertTrue(vm.state.value.findInPageVisible)
+        effects.clear()
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.isUrlBarEditing)
+        assertFalse(vm.state.value.findInPageVisible)
+        assertTrue(effects.contains(BrowserEffect.CloseDrawers))
+        assertTrue(effects.any { it is BrowserEffect.ClearFindMatches })
+
+        // Opening Find-in-Page closes active URL bar edit mode.
+        vm.onEvent(BrowserEvent.OpenFindInPage)
+        assertTrue(vm.state.value.findInPageVisible)
+        assertFalse(vm.state.value.isUrlBarEditing)
+
+        // Back button closes URL bar edit mode before navigating back or showing ExitConfirm.
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertTrue(vm.state.value.isUrlBarEditing)
+        effects.clear()
+        assertTrue(vm.handleBackPressed(isDrawerOpen = false))
+        assertFalse(vm.state.value.isUrlBarEditing)
+        assertNull(vm.state.value.activeDialog)
+        assertTrue(effects.none { it is BrowserEffect.WebGoBack })
+
+        // CloseUrlBarEdit clears editing state explicitly.
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertTrue(vm.state.value.isUrlBarEditing)
+        vm.onEvent(BrowserEvent.CloseUrlBarEdit)
+        assertFalse(vm.state.value.isUrlBarEditing)
+
+        // Blank submit closes editing without emitting LoadOmniboxInput.
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        effects.clear()
+        vm.onEvent(BrowserEvent.SubmitUrlBarInput("   "))
+        advanceUntilIdle()
+        assertFalse(vm.state.value.isUrlBarEditing)
+        assertTrue(effects.none { it is BrowserEffect.LoadOmniboxInput })
+
+        // Non-blank submit trims input, closes popup, emits LoadOmniboxInput, preserves startUrl.
+        vm.onCreatePopupWindow()
+        assertTrue(vm.state.value.popupVisible)
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        effects.clear()
+        vm.onEvent(BrowserEvent.SubmitUrlBarInput("  example.org/docs  "))
+        advanceUntilIdle()
+        assertFalse(vm.state.value.isUrlBarEditing)
+        assertFalse(vm.state.value.popupVisible)
+        assertTrue(effects.contains(BrowserEffect.ClosePopupWindow))
+        assertTrue(effects.contains(BrowserEffect.LoadOmniboxInput("example.org/docs")))
+        assertEquals(startUrl, vm.state.value.startUrl)
+        assertEquals(startUrl, liteAppRepository.getByKey(key)?.startUrl)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun urlBarEdit_guardsAndAutoCloseTransitions() = runTest(testDispatcher) {
+        val key = "guards-urlbar-01"
+        liteAppRepository.upsertLiteApp(
+            LiteApp(
+                key = key,
+                name = "Guards",
+                startUrl = "https://guards.example/",
+                settings = CoreWebViewSettings(),
+            ),
+        )
+        val vm = createViewModel()
+        vm.initialize(BrowserLaunchParams(liteAppKey = key, initialUrl = null, destination = BrowserDestination.WEB))
+        advanceUntilIdle()
+
+        // Auto-close on OpenBookmarksDrawer.
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertTrue(vm.state.value.isUrlBarEditing)
+        vm.onEvent(BrowserEvent.OpenBookmarksDrawer)
+        assertFalse(vm.state.value.isUrlBarEditing)
+
+        // Auto-close on dialog open (PromptAddBookmark).
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertTrue(vm.state.value.isUrlBarEditing)
+        vm.onEvent(BrowserEvent.PromptAddBookmark)
+        assertFalse(vm.state.value.isUrlBarEditing)
+        vm.onEvent(BrowserEvent.DismissDialog)
+
+        // Auto-close & guard on non-Web route.
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertTrue(vm.state.value.isUrlBarEditing)
+        vm.onRouteChanged(BrowserRoute.MainSettings)
+        assertFalse(vm.state.value.isUrlBarEditing)
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertFalse(vm.state.value.isUrlBarEditing)
+        vm.onRouteChanged(BrowserRoute.Web)
+
+        // Auto-close & guard on HTML5 fullscreen.
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertTrue(vm.state.value.isUrlBarEditing)
+        vm.onShowFullScreen(WebViewTarget.MAIN)
+        assertFalse(vm.state.value.isUrlBarEditing)
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertFalse(vm.state.value.isUrlBarEditing)
+        vm.onHideFullScreen(WebViewTarget.MAIN)
+
+        // Auto-close & guard on sandbox lock.
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertTrue(vm.state.value.isUrlBarEditing)
+        vm.setSandboxLocked(true)
+        assertFalse(vm.state.value.isUrlBarEditing)
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertFalse(vm.state.value.isUrlBarEditing)
+        vm.setSandboxLocked(false)
+
+        // Auto-close & guard on frameless mode.
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertTrue(vm.state.value.isUrlBarEditing)
+        vm.onEvent(BrowserEvent.SetFrameless(true))
+        advanceUntilIdle()
+        assertFalse(vm.state.value.isUrlBarEditing)
+        vm.onEvent(BrowserEvent.OpenUrlBarEdit)
+        assertFalse(vm.state.value.isUrlBarEditing)
+    }
+
     private fun createViewModel(
         isIncognitoProcess: Boolean = false,
         processSandbox: Sandbox = if (isIncognitoProcess) Sandbox.INCOGNITO else Sandbox.DEFAULT,

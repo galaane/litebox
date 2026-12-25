@@ -270,6 +270,7 @@ class BrowserWebViewCoordinatorTest {
     ) : ManagedWebViewPort<Unit> {
         var initializeCount = 0
         val loadedUrls = mutableListOf<String>()
+        val loadedOmniboxInputs = mutableListOf<String>()
         val restoredStates = mutableListOf<Any>()
         val livePolicyUpdates = mutableListOf<OutboundContainmentMode>()
         val destroyCalls = mutableListOf<Pair<Boolean, Boolean>>()
@@ -287,6 +288,10 @@ class BrowserWebViewCoordinatorTest {
         }
         override fun loadInput(url: String) {
             loadedUrls += url
+        }
+        override fun loadOmniboxInput(rawInput: String): Boolean {
+            loadedOmniboxInputs += rawInput
+            return true
         }
         override fun goBack() = Unit
         override fun goForward() = Unit

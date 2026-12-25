@@ -154,7 +154,12 @@ internal class BrowserSandboxContainmentCoordinator(
     }
 
     fun setSandboxLocked(locked: Boolean) {
-        state.update { it.copy(isSandboxLocked = locked) }
+        state.update {
+            it.copy(
+                isSandboxLocked = locked,
+                isUrlBarEditing = if (locked) false else it.isUrlBarEditing,
+            )
+        }
     }
 
     fun handleOpenSandboxPicker() {

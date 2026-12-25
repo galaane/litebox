@@ -258,6 +258,7 @@ internal class AndroidManagedWebViewPort(
     }
 
     override fun loadInput(url: String) = webView.loadInput(url)
+    override fun loadOmniboxInput(rawInput: String): Boolean = webView.loadOmniboxInput(rawInput)
     override fun goBack() = webView.goBack()
     override fun goForward() = webView.goForward()
     override fun reload() = webView.reload()
