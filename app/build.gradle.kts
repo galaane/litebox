@@ -15,8 +15,8 @@ android {
     defaultConfig {
         applicationId = "com.galaane.litebox"
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     // AGP PerModuleBundleTask expects a single shrunk proto resource artifact when

@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-25
+
+### Added
+- Inline tap-to-edit URL bar (`BrowserUrlBar` inside `BrowserToolbar`) in Lite App windows across all 22 built-in sandboxes and up to 64 `MULTI_PROFILE` custom containers, keeping manual navigation inside the active container without modifying `LiteApp.startUrl`, with back-button edit dismissal priority (`BrowserBackAction`) (#2).
+- `OmniboxNavigationPolicy` in `:core:webview` for security-gated manual URL and search navigation (#2).
+
+### Changed
+- Replaced Startpage, Ecosia, and Kagi default search engine presets in Admin Settings with **Brave Search**, **Bing**, and **Yandex** alongside DuckDuckGo and Google; Google remains the default search query URL (#2).
+- Bumped Rust `libc` dependency from `0.2.191` to `0.2.192` in `rust/Cargo.lock` (#1).
+- Updated public contact email documentation to `galan.frediyanto@galaane.com`.
+
+### Security
+- Hardened omnibox navigation with scheme validation, tracking parameter stripping, block checks, fail-closed proxy handling, block overlay handling, and crash recovery (#2).
+
 ## [1.0.0] - 2026-12-15
 
 ### Added
