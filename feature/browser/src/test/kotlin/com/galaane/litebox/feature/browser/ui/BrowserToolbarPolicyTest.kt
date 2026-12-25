@@ -10,12 +10,12 @@ import org.junit.Test
 
 class BrowserToolbarPolicyTest {
     @Test
-    fun isCompactToolbarWidth_collapsesBelow410DpAndExpandsAt410DpOrWider() {
+    fun isCompactToolbarWidth_collapsesBelow600DpAndExpandsAt600DpOrWider() {
         assertTrue(isCompactToolbarWidth(320.dp))
-        assertTrue(isCompactToolbarWidth(360.dp))
-        assertTrue(isCompactToolbarWidth(409.dp))
-        assertFalse(isCompactToolbarWidth(410.dp))
-        assertFalse(isCompactToolbarWidth(480.dp))
+        assertTrue(isCompactToolbarWidth(412.dp))
+        assertTrue(isCompactToolbarWidth(599.dp))
+        assertFalse(isCompactToolbarWidth(600.dp))
+        assertFalse(isCompactToolbarWidth(840.dp))
     }
 
     @Test
@@ -84,65 +84,131 @@ class BrowserToolbarPolicyTest {
     }
 
     @Test
-    fun resolveToolbarOverflowEntries_compactWithSavedLiteApp_listsForwardBookmarksDividerMinimizeAndClose() {
+    fun resolveToolbarInlineActions_compactWidths_listsOnlyBackAddressQuickSettingsAndOverflow() {
+        val expected = listOf(
+            BrowserToolbarInlineAction.BACK,
+            BrowserToolbarInlineAction.ADDRESS_BAR,
+            BrowserToolbarInlineAction.QUICK_SETTINGS,
+            BrowserToolbarInlineAction.OVERFLOW,
+        )
+        assertEquals(expected, resolveToolbarInlineActions(isCompactWidth = true, hasSavedLiteApp = true))
+        assertEquals(expected, resolveToolbarInlineActions(isCompactWidth = true, hasSavedLiteApp = false))
+    }
+
+    @Test
+    fun resolveToolbarInlineActions_wideWidths_includesForwardAndOptionalBookmarksWithoutReaderOrRefresh() {
+        assertEquals(
+            listOf(
+                BrowserToolbarInlineAction.BACK,
+                BrowserToolbarInlineAction.FORWARD,
+                BrowserToolbarInlineAction.ADDRESS_BAR,
+                BrowserToolbarInlineAction.BOOKMARKS,
+                BrowserToolbarInlineAction.QUICK_SETTINGS,
+                BrowserToolbarInlineAction.OVERFLOW,
+            ),
+            resolveToolbarInlineActions(isCompactWidth = false, hasSavedLiteApp = true),
+        )
+        assertEquals(
+            listOf(
+                BrowserToolbarInlineAction.BACK,
+                BrowserToolbarInlineAction.FORWARD,
+                BrowserToolbarInlineAction.ADDRESS_BAR,
+                BrowserToolbarInlineAction.QUICK_SETTINGS,
+                BrowserToolbarInlineAction.OVERFLOW,
+            ),
+            resolveToolbarInlineActions(isCompactWidth = false, hasSavedLiteApp = false),
+        )
+    }
+
+    @Test
+    fun resolveToolbarOverflowEntries_compactIdle_listsForwardRefreshOptionalBookmarksDividerMinimizeAndClose() {
         assertEquals(
             listOf(
                 BrowserToolbarOverflowEntry.FORWARD,
+                BrowserToolbarOverflowEntry.REFRESH,
                 BrowserToolbarOverflowEntry.BOOKMARKS,
                 BrowserToolbarOverflowEntry.DIVIDER,
                 BrowserToolbarOverflowEntry.MINIMIZE_TO_HOME,
                 BrowserToolbarOverflowEntry.CLOSE_LITE_APP,
             ),
-            resolveToolbarOverflowEntries(isCompactWidth = true, hasSavedLiteApp = true),
+            resolveToolbarOverflowEntries(isCompactWidth = true, hasSavedLiteApp = true, isLoading = false),
         )
-    }
-
-    @Test
-    fun resolveToolbarOverflowEntries_compactWithoutSavedLiteApp_omitsBookmarksButKeepsDivider() {
         assertEquals(
             listOf(
                 BrowserToolbarOverflowEntry.FORWARD,
+                BrowserToolbarOverflowEntry.REFRESH,
                 BrowserToolbarOverflowEntry.DIVIDER,
                 BrowserToolbarOverflowEntry.MINIMIZE_TO_HOME,
                 BrowserToolbarOverflowEntry.CLOSE_LITE_APP,
             ),
-            resolveToolbarOverflowEntries(isCompactWidth = true, hasSavedLiteApp = false),
+            resolveToolbarOverflowEntries(isCompactWidth = true, hasSavedLiteApp = false, isLoading = false),
         )
     }
 
     @Test
-    fun resolveToolbarOverflowEntries_wideWidths_listsOnlyMinimizeAndCloseWithoutLeadingDivider() {
+    fun resolveToolbarOverflowEntries_loadingState_swapsRefreshForStopLoadingAcrossWidths() {
+        assertEquals(
+            listOf(
+                BrowserToolbarOverflowEntry.FORWARD,
+                BrowserToolbarOverflowEntry.STOP_LOADING,
+                BrowserToolbarOverflowEntry.BOOKMARKS,
+                BrowserToolbarOverflowEntry.DIVIDER,
+                BrowserToolbarOverflowEntry.MINIMIZE_TO_HOME,
+                BrowserToolbarOverflowEntry.CLOSE_LITE_APP,
+            ),
+            resolveToolbarOverflowEntries(isCompactWidth = true, hasSavedLiteApp = true, isLoading = true),
+        )
+        assertEquals(
+            listOf(
+                BrowserToolbarOverflowEntry.STOP_LOADING,
+                BrowserToolbarOverflowEntry.DIVIDER,
+                BrowserToolbarOverflowEntry.MINIMIZE_TO_HOME,
+                BrowserToolbarOverflowEntry.CLOSE_LITE_APP,
+            ),
+            resolveToolbarOverflowEntries(isCompactWidth = false, hasSavedLiteApp = true, isLoading = true),
+        )
+    }
+
+    @Test
+    fun resolveToolbarOverflowEntries_wideIdle_listsRefreshDividerMinimizeAndClose() {
         val expected = listOf(
+            BrowserToolbarOverflowEntry.REFRESH,
+            BrowserToolbarOverflowEntry.DIVIDER,
             BrowserToolbarOverflowEntry.MINIMIZE_TO_HOME,
             BrowserToolbarOverflowEntry.CLOSE_LITE_APP,
         )
-        assertEquals(expected, resolveToolbarOverflowEntries(isCompactWidth = false, hasSavedLiteApp = true))
-        assertEquals(expected, resolveToolbarOverflowEntries(isCompactWidth = false, hasSavedLiteApp = false))
+        assertEquals(expected, resolveToolbarOverflowEntries(isCompactWidth = false, hasSavedLiteApp = true, isLoading = false))
+        assertEquals(expected, resolveToolbarOverflowEntries(isCompactWidth = false, hasSavedLiteApp = false, isLoading = false))
     }
 
     @Test
-    fun resolveToolbarOverflowEntries_atCompactWidthBoundary_switchesCleanlyAt410Dp() {
+    fun resolveToolbarOverflowEntries_atCompactWidthBoundary_switchesCleanlyAt600Dp() {
         assertEquals(
             listOf(
                 BrowserToolbarOverflowEntry.FORWARD,
+                BrowserToolbarOverflowEntry.REFRESH,
                 BrowserToolbarOverflowEntry.BOOKMARKS,
                 BrowserToolbarOverflowEntry.DIVIDER,
                 BrowserToolbarOverflowEntry.MINIMIZE_TO_HOME,
                 BrowserToolbarOverflowEntry.CLOSE_LITE_APP,
             ),
             resolveToolbarOverflowEntries(
-                isCompactWidth = isCompactToolbarWidth(409.dp),
+                isCompactWidth = isCompactToolbarWidth(599.dp),
                 hasSavedLiteApp = true,
+                isLoading = false,
             ),
         )
         assertEquals(
             listOf(
+                BrowserToolbarOverflowEntry.REFRESH,
+                BrowserToolbarOverflowEntry.DIVIDER,
                 BrowserToolbarOverflowEntry.MINIMIZE_TO_HOME,
                 BrowserToolbarOverflowEntry.CLOSE_LITE_APP,
             ),
             resolveToolbarOverflowEntries(
-                isCompactWidth = isCompactToolbarWidth(410.dp),
+                isCompactWidth = isCompactToolbarWidth(600.dp),
                 hasSavedLiteApp = true,
+                isLoading = false,
             ),
         )
     }
