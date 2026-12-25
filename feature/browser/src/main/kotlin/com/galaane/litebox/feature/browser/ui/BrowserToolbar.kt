@@ -1,8 +1,5 @@
 package com.galaane.litebox.feature.browser.ui
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
@@ -50,7 +46,6 @@ import com.galaane.litebox.core.model.SandboxId
 import com.galaane.litebox.core.model.SandboxPalette
 import com.galaane.litebox.core.model.ToolbarPosition
 import com.galaane.litebox.core.ui.components.LiteBoxInsetDivider
-import com.galaane.litebox.core.ui.motion.LiteBoxMotion
 import com.galaane.litebox.core.ui.theme.toComposeColor
 import com.galaane.litebox.feature.browser.BrowserEvent
 import com.galaane.litebox.feature.browser.BrowserUiState
@@ -60,10 +55,21 @@ import com.galaane.litebox.core.ui.R as CoreUiR
 
 private const val INCOGNITO_TOOLBAR_ARGB: Int = 0xFF202124.toInt()
 private const val PURE_BLACK_INK_ARGB: Int = 0xFF000000.toInt()
-internal val COMPACT_TOOLBAR_MAX_WIDTH: Dp = 410.dp
+internal val COMPACT_TOOLBAR_MAX_WIDTH: Dp = 600.dp
+
+internal enum class BrowserToolbarInlineAction {
+    BACK,
+    FORWARD,
+    ADDRESS_BAR,
+    BOOKMARKS,
+    QUICK_SETTINGS,
+    OVERFLOW,
+}
 
 internal enum class BrowserToolbarOverflowEntry {
     FORWARD,
+    REFRESH,
+    STOP_LOADING,
     BOOKMARKS,
     DIVIDER,
     MINIMIZE_TO_HOME,
@@ -72,17 +78,35 @@ internal enum class BrowserToolbarOverflowEntry {
 
 internal fun isCompactToolbarWidth(maxWidth: Dp): Boolean = maxWidth < COMPACT_TOOLBAR_MAX_WIDTH
 
+internal fun resolveToolbarInlineActions(
+    isCompactWidth: Boolean,
+    hasSavedLiteApp: Boolean,
+): List<BrowserToolbarInlineAction> = buildList {
+    add(BrowserToolbarInlineAction.BACK)
+    if (!isCompactWidth) {
+        add(BrowserToolbarInlineAction.FORWARD)
+    }
+    add(BrowserToolbarInlineAction.ADDRESS_BAR)
+    if (!isCompactWidth && hasSavedLiteApp) {
+        add(BrowserToolbarInlineAction.BOOKMARKS)
+    }
+    add(BrowserToolbarInlineAction.QUICK_SETTINGS)
+    add(BrowserToolbarInlineAction.OVERFLOW)
+}
+
 internal fun resolveToolbarOverflowEntries(
     isCompactWidth: Boolean,
     hasSavedLiteApp: Boolean,
+    isLoading: Boolean,
 ): List<BrowserToolbarOverflowEntry> = buildList {
     if (isCompactWidth) {
         add(BrowserToolbarOverflowEntry.FORWARD)
-        if (hasSavedLiteApp) {
-            add(BrowserToolbarOverflowEntry.BOOKMARKS)
-        }
-        add(BrowserToolbarOverflowEntry.DIVIDER)
     }
+    add(if (isLoading) BrowserToolbarOverflowEntry.STOP_LOADING else BrowserToolbarOverflowEntry.REFRESH)
+    if (isCompactWidth && hasSavedLiteApp) {
+        add(BrowserToolbarOverflowEntry.BOOKMARKS)
+    }
+    add(BrowserToolbarOverflowEntry.DIVIDER)
     add(BrowserToolbarOverflowEntry.MINIMIZE_TO_HOME)
     add(BrowserToolbarOverflowEntry.CLOSE_LITE_APP)
 }
@@ -102,8 +126,9 @@ internal fun resolveToolbarBackgroundArgb(
 /**
  * Top or bottom browser navigation bar themed with per-Lite-App color or dark Incognito surface,
  * pure-black WCAG ink selection (`>= 4.5:1`), `>= 48.dp` targets, safe system bar insets,
- * a tap-to-edit inline URL box, and an always-visible overflow menu (compact-width Forward/Bookmarks
- * plus Minimize to Home and Close Lite App across all widths).
+ * a tap-to-edit inline URL box, compact `< 600.dp` 4-item inline layout (Back, URL box,
+ * Quick Settings, overflow), and an always-visible overflow menu (Refresh/Stop loading,
+ * compact-width Forward/Bookmarks, plus Minimize to Home and Close Lite App across all widths).
  */
 @Composable
 fun BrowserToolbar(
@@ -205,10 +230,17 @@ private fun BrowserToolbarReadRow(
     onEvent: (BrowserEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val overflowEntries = remember(isCompactWidth, state.hasSavedLiteApp) {
+    val inlineActions = remember(isCompactWidth, state.hasSavedLiteApp) {
+        resolveToolbarInlineActions(
+            isCompactWidth = isCompactWidth,
+            hasSavedLiteApp = state.hasSavedLiteApp,
+        )
+    }
+    val overflowEntries = remember(isCompactWidth, state.hasSavedLiteApp, state.displayedIsLoading) {
         resolveToolbarOverflowEntries(
             isCompactWidth = isCompactWidth,
             hasSavedLiteApp = state.hasSavedLiteApp,
+            isLoading = state.displayedIsLoading,
         )
     }
     val titleText = state.displayedTitle.trim()
@@ -222,134 +254,76 @@ private fun BrowserToolbarReadRow(
         state.sandboxId != SandboxId.BuiltIn(Sandbox.DEFAULT) -> state.sandboxId
         else -> null
     }
-    val showReaderAction = state.isReaderArticleReady || state.isCurrentUrlReaderEligible
-    val isReaderReady = state.isReaderArticleReady
-    val readerShape = remember { RoundedCornerShape(12.dp) }
-    val readerHighlightColor by animateColorAsState(
-        targetValue = if (isReaderReady) contentColor.copy(alpha = 0.16f) else Color.Transparent,
-        animationSpec = tween(
-            durationMillis = LiteBoxMotion.FastMs,
-            easing = LiteBoxMotion.StandardEasing,
-        ),
-        label = "browserToolbarReaderHighlight",
-    )
 
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
-            onClick = { onEvent(BrowserEvent.GoBack) },
-            enabled = state.displayedCanGoBack,
-            colors = iconColors,
-            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-        ) {
-            Icon(
-                painter = painterResource(CoreUiR.drawable.ic_litebox_arrow_back),
-                contentDescription = stringResource(R.string.browser_back),
-            )
-        }
-
-        if (!isCompactWidth) {
-            IconButton(
-                onClick = { onEvent(BrowserEvent.GoForward) },
-                enabled = state.displayedCanGoForward,
-                colors = iconColors,
-                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-            ) {
-                Icon(
-                    painter = painterResource(CoreUiR.drawable.ic_litebox_arrow_forward),
-                    contentDescription = stringResource(R.string.browser_forward),
+        for (action in inlineActions) {
+            when (action) {
+                BrowserToolbarInlineAction.BACK -> IconButton(
+                    onClick = { onEvent(BrowserEvent.GoBack) },
+                    enabled = state.displayedCanGoBack,
+                    colors = iconColors,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(CoreUiR.drawable.ic_litebox_arrow_back),
+                        contentDescription = stringResource(R.string.browser_back),
+                    )
+                }
+                BrowserToolbarInlineAction.FORWARD -> IconButton(
+                    onClick = { onEvent(BrowserEvent.GoForward) },
+                    enabled = state.displayedCanGoForward,
+                    colors = iconColors,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(CoreUiR.drawable.ic_litebox_arrow_forward),
+                        contentDescription = stringResource(R.string.browser_forward),
+                    )
+                }
+                BrowserToolbarInlineAction.ADDRESS_BAR -> BrowserToolbarAddressPill(
+                    titleText = titleText,
+                    hostOrUrl = hostOrUrl,
+                    badgeSandboxId = badgeSandboxId,
+                    state = state,
+                    contentColor = contentColor,
+                    onClick = { onEvent(BrowserEvent.OpenUrlBarEdit) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp),
+                )
+                BrowserToolbarInlineAction.BOOKMARKS -> IconButton(
+                    onClick = { onEvent(BrowserEvent.OpenBookmarksDrawer) },
+                    colors = iconColors,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(CoreUiR.drawable.ic_litebox_bookmarks),
+                        contentDescription = stringResource(R.string.browser_bookmarks),
+                    )
+                }
+                BrowserToolbarInlineAction.QUICK_SETTINGS -> IconButton(
+                    onClick = onOpenQuickSettings,
+                    colors = iconColors,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(CoreUiR.drawable.ic_litebox_tune),
+                        contentDescription = stringResource(R.string.browser_quick_settings),
+                    )
+                }
+                BrowserToolbarInlineAction.OVERFLOW -> BrowserToolbarOverflowMenu(
+                    expanded = overflowExpanded,
+                    onExpandedChange = onOverflowExpandedChange,
+                    entries = overflowEntries,
+                    canGoForward = state.displayedCanGoForward,
+                    iconColors = iconColors,
+                    onEvent = onEvent,
                 )
             }
         }
-
-        BrowserToolbarAddressPill(
-            titleText = titleText,
-            hostOrUrl = hostOrUrl,
-            badgeSandboxId = badgeSandboxId,
-            state = state,
-            contentColor = contentColor,
-            onClick = { onEvent(BrowserEvent.OpenUrlBarEdit) },
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 4.dp),
-        )
-
-        if (showReaderAction) {
-            IconButton(
-                onClick = { onEvent(BrowserEvent.OpenReaderMode) },
-                colors = iconColors,
-                modifier = Modifier
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .clip(readerShape)
-                    .background(readerHighlightColor),
-            ) {
-                Icon(
-                    painter = painterResource(CoreUiR.drawable.ic_litebox_reader),
-                    contentDescription = stringResource(
-                        if (isReaderReady) R.string.browser_reader_available else R.string.browser_reader_mode,
-                    ),
-                )
-            }
-        }
-
-        if (state.displayedIsLoading) {
-            IconButton(
-                onClick = { onEvent(BrowserEvent.StopLoading) },
-                colors = iconColors,
-                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-            ) {
-                Icon(
-                    painter = painterResource(CoreUiR.drawable.ic_litebox_close),
-                    contentDescription = stringResource(R.string.browser_stop),
-                )
-            }
-        } else {
-            IconButton(
-                onClick = { onEvent(BrowserEvent.Reload) },
-                colors = iconColors,
-                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-            ) {
-                Icon(
-                    painter = painterResource(CoreUiR.drawable.ic_litebox_refresh),
-                    contentDescription = stringResource(R.string.browser_refresh),
-                )
-            }
-        }
-
-        if (!isCompactWidth && state.hasSavedLiteApp) {
-            IconButton(
-                onClick = { onEvent(BrowserEvent.OpenBookmarksDrawer) },
-                colors = iconColors,
-                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-            ) {
-                Icon(
-                    painter = painterResource(CoreUiR.drawable.ic_litebox_bookmarks),
-                    contentDescription = stringResource(R.string.browser_bookmarks),
-                )
-            }
-        }
-
-        IconButton(
-            onClick = onOpenQuickSettings,
-            colors = iconColors,
-            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-        ) {
-            Icon(
-                painter = painterResource(CoreUiR.drawable.ic_litebox_tune),
-                contentDescription = stringResource(R.string.browser_quick_settings),
-            )
-        }
-
-        BrowserToolbarOverflowMenu(
-            expanded = overflowExpanded,
-            onExpandedChange = onOverflowExpandedChange,
-            entries = overflowEntries,
-            canGoForward = state.displayedCanGoForward,
-            iconColors = iconColors,
-            onEvent = onEvent,
-        )
     }
 }
 
@@ -392,6 +366,34 @@ private fun BrowserToolbarOverflowMenu(
                         onClick = {
                             onExpandedChange(false)
                             onEvent(BrowserEvent.GoForward)
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                    BrowserToolbarOverflowEntry.REFRESH -> DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.browser_refresh)) },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(CoreUiR.drawable.ic_litebox_refresh),
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            onExpandedChange(false)
+                            onEvent(BrowserEvent.Reload)
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                    BrowserToolbarOverflowEntry.STOP_LOADING -> DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.browser_stop)) },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(CoreUiR.drawable.ic_litebox_close),
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            onExpandedChange(false)
+                            onEvent(BrowserEvent.StopLoading)
                         },
                         modifier = Modifier.heightIn(min = 48.dp),
                     )

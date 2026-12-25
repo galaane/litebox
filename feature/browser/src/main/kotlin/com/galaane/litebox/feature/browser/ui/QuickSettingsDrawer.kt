@@ -89,8 +89,6 @@ internal fun resolveUserScriptRowAlpha(canPersistSettings: Boolean): Float =
 internal data class QuickSettingsHeaderActionAvailability(
     val liteAppSettingsEnabled: Boolean,
     val moreSettingsEnabled: Boolean,
-    val minimizeToHomeEnabled: Boolean,
-    val closeLiteAppEnabled: Boolean,
 )
 
 internal fun resolveQuickSettingsHeaderActions(
@@ -98,9 +96,23 @@ internal fun resolveQuickSettingsHeaderActions(
 ): QuickSettingsHeaderActionAvailability = QuickSettingsHeaderActionAvailability(
     liteAppSettingsEnabled = canPersistSettings,
     moreSettingsEnabled = true,
-    minimizeToHomeEnabled = true,
-    closeLiteAppEnabled = true,
 )
+
+internal enum class QuickSettingsReaderActionState {
+    HIDDEN,
+    ELIGIBLE,
+    READY,
+}
+
+internal fun resolveQuickSettingsReaderActionState(
+    isReaderArticleReady: Boolean,
+    isCurrentUrlReaderEligible: Boolean,
+    isPopupVisible: Boolean = false,
+): QuickSettingsReaderActionState = when {
+    isReaderArticleReady && !isPopupVisible -> QuickSettingsReaderActionState.READY
+    isCurrentUrlReaderEligible -> QuickSettingsReaderActionState.ELIGIBLE
+    else -> QuickSettingsReaderActionState.HIDDEN
+}
 
 /**
  * End-drawer Quick Settings panel organizing live page toggles, 3-way Dark Mode segmented control,
@@ -116,7 +128,11 @@ fun QuickSettingsDrawer(
 ) {
     var userscriptsExpanded by rememberSaveable { mutableStateOf(true) }
     val isDesktopMode = state.settings.isDesktopModeActive
-    val showReaderAction = state.isReaderArticleReady || state.isCurrentUrlReaderEligible
+    val readerActionState = resolveQuickSettingsReaderActionState(
+        isReaderArticleReady = state.isReaderArticleReady,
+        isCurrentUrlReaderEligible = state.isCurrentUrlReaderEligible,
+        isPopupVisible = state.popupVisible,
+    )
     val showInstallUserScript = !state.isIncognito && state.pendingInstallUserScriptUrl != null
     val showUserScriptsSection = !state.isIncognito && state.userscriptsVisible
     val canContainCurrentSite = remember(state.displayedUrl) {
@@ -367,10 +383,15 @@ fun QuickSettingsDrawer(
                                 onClick = { onEvent(BrowserEvent.OpenSearchPrompt) },
                             )
                         }
-                        if (showReaderAction) {
+                        if (readerActionState != QuickSettingsReaderActionState.HIDDEN) {
                             LiteBoxInsetDivider(hasLeadingIcon = true)
                             QuickActionRow(
                                 label = stringResource(R.string.browser_reader_mode),
+                                summary = if (readerActionState == QuickSettingsReaderActionState.READY) {
+                                    stringResource(R.string.browser_reader_available)
+                                } else {
+                                    null
+                                },
                                 iconRes = CoreUiR.drawable.ic_litebox_reader,
                                 onClick = { onEvent(BrowserEvent.OpenReaderMode) },
                             )
@@ -597,48 +618,6 @@ private fun QuickSettingsHeader(
                 )
             }
         }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedButton(
-                onClick = { onEvent(BrowserEvent.MinimizeToHome) },
-                enabled = headerActions.minimizeToHomeEnabled,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Icon(
-                    painter = painterResource(CoreUiR.drawable.ic_litebox_home),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.browser_minimize_to_home),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            OutlinedButton(
-                onClick = { onEvent(BrowserEvent.CloseLiteApp) },
-                enabled = headerActions.closeLiteAppEnabled,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Icon(
-                    painter = painterResource(CoreUiR.drawable.ic_litebox_close),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.browser_close_lite_app),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }
 
@@ -836,10 +815,12 @@ private fun QuickActionRow(
     label: String,
     @DrawableRes iconRes: Int,
     onClick: () -> Unit,
+    summary: String? = null,
 ) {
     LiteBoxNavRow(
         title = label,
         onClick = onClick,
+        summary = summary,
         iconRes = iconRes,
         showChevron = false,
     )
