@@ -584,6 +584,55 @@ class CoreWebView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Evaluates and loads manual URL bar [rawInput] inside the active container without ever
+     * rendering raw HTML or routing out to another container/external browser.
+     *
+     * Returns `false` when the WebView is uninitialized or [rawInput] fails HTTP(S) validation.
+     */
+    fun loadOmniboxInput(rawInput: String): Boolean {
+        val webView = trackedWebView ?: return false
+        val cfg = config ?: return false
+        val deps = dependencies ?: return false
+        webChromeClient?.cancelPendingFileChooser()
+
+        val decision = evaluateOmniboxNavigation(
+            rawInput = rawInput,
+            searchTemplate = deps.searchTemplateProvider(),
+            settings = baseSettings,
+            contentBlocker = deps.contentBlocker,
+            trackingCleaner = deps.trackingCleaner,
+            proxyGate = deps.proxyGate,
+            normalizeUrl = normalizeUrlFn,
+            currentBlocker = currentBlockerFn,
+        )
+        return when (decision) {
+            OmniboxNavigationDecision.Ignore -> true
+            is OmniboxNavigationDecision.InvalidScheme -> false
+            is OmniboxNavigationDecision.Blocked -> {
+                recordTrackingParamsRemoved(deps, decision.removedTrackingParamCount)
+                callbacks.onPageBlocked(decision.url, decision.reason)
+                true
+            }
+            is OmniboxNavigationDecision.LoadUrl -> {
+                recordTrackingParamsRemoved(deps, decision.removedTrackingParamCount)
+                lastUaSwitchDispatchedUrl = null
+                syncEffectiveProfileIfNeeded(webView, cfg, deps, decision.url)
+                webView.loadUrl(decision.url, extraHeaders)
+                true
+            }
+        }
+    }
+
+    private fun recordTrackingParamsRemoved(deps: WebViewDependencies, count: Int) {
+        if (count <= 0) return
+        try {
+            deps.trackingCleaner.onTrackingParamsRemoved(count)
+        } catch (_: Throwable) {
+            // Non-fatal counter write; never block omnibox navigation.
+        }
+    }
+
     /** Retries the most recent failed navigation by loading `about:blank` and reloading on commit-visible. */
     fun retryFailedNavigation() {
         val webView = trackedWebView ?: return
