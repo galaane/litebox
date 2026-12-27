@@ -2,6 +2,7 @@ package com.galaane.litebox.feature.admin.home
 
 import androidx.compose.runtime.Immutable
 import com.galaane.litebox.core.model.CustomSandboxProfile
+import com.galaane.litebox.core.model.Folder
 import com.galaane.litebox.core.model.LiteAppLaunchRequest
 import com.galaane.litebox.core.model.LiteAppSummary
 import com.galaane.litebox.core.model.LiteAppsSortOrder
@@ -12,7 +13,7 @@ import com.galaane.litebox.core.model.Tag
 import com.galaane.litebox.feature.admin.AdminToastKey
 import java.io.File
 
-/** UI item projecting a persisted [LiteAppSummary] together with resolved sandbox, icon snapshot, and tag memberships. */
+/** UI item projecting a persisted [LiteAppSummary] together with resolved sandbox, icon snapshot, tags, and folder membership. */
 @Immutable
 data class HomeLiteAppItemUi(
     val liteApp: LiteAppSummary,
@@ -23,6 +24,9 @@ data class HomeLiteAppItemUi(
     val tagIds: Set<Long> = emptySet(),
     val sandboxId: SandboxId = SandboxId.BuiltIn(sandbox),
     val customProfile: CustomSandboxProfile? = null,
+    val folderId: Long? = null,
+    val folderName: String? = null,
+    val folderDisplayOrder: Long? = null,
 )
 
 /** Tag row with the number of saved Lite-Apps currently assigned to it. */
@@ -32,12 +36,63 @@ data class TagSummaryUi(
     val liteAppCount: Int,
 )
 
+/** Distinct sandbox indicator dot rendered on Home folder cards. */
+@Immutable
+data class HomeFolderSandboxDot(
+    val sandboxId: SandboxId,
+    val customProfile: CustomSandboxProfile? = null,
+)
+
+/** UI item projecting a Home [Folder] together with its ordered member Lite-Apps and sandbox dots. */
+@Immutable
+data class HomeFolderItemUi(
+    val folder: Folder,
+    val items: List<HomeLiteAppItemUi>,
+    val distinctSandboxes: List<HomeFolderSandboxDot> = emptyList(),
+)
+
+/** Stable identity key distinguishing loose Lite-Apps and Folders in the Home list/grid. */
+sealed interface HomeEntryKey {
+    /** Globally unique key suitable for Compose lazy item keys and deterministic sorting tie-breaks. */
+    val stableKey: String
+
+    /** Loose Lite-App identified by storage [key]. */
+    data class LiteApp(val key: String) : HomeEntryKey {
+        override val stableKey: String get() = "app:$key"
+    }
+
+    /** Home folder identified by database [folderId]. */
+    data class Folder(val folderId: Long) : HomeEntryKey {
+        override val stableKey: String get() = "folder:$folderId"
+    }
+}
+
+/** Unified Home grid/list entry representing either a loose Lite-App or a Home folder card. */
+sealed interface HomeEntryUi {
+    /** Stable key uniquely identifying this entry. */
+    val entryKey: HomeEntryKey
+
+    /** Loose (or filtered-flat) Lite-App card. */
+    @Immutable
+    data class LiteApp(val item: HomeLiteAppItemUi) : HomeEntryUi {
+        override val entryKey: HomeEntryKey get() = HomeEntryKey.LiteApp(item.liteApp.key)
+    }
+
+    /** Collapsed Home folder card. */
+    @Immutable
+    data class Folder(val folderItem: HomeFolderItemUi) : HomeEntryUi {
+        override val entryKey: HomeEntryKey get() = HomeEntryKey.Folder(folderItem.folder.id)
+    }
+}
+
 /** Immutable UI state rendered by `HomeScreen` and `TagsSettingsScreen`. */
 @Immutable
 data class AdminHomeUiState(
     val isLoading: Boolean = true,
     val allItems: List<HomeLiteAppItemUi> = emptyList(),
     val visibleItems: List<HomeLiteAppItemUi> = emptyList(),
+    val folders: List<HomeFolderItemUi> = emptyList(),
+    val visibleEntries: List<HomeEntryUi> = emptyList(),
     val tags: List<TagSummaryUi> = emptyList(),
     val selectedTagId: Long? = null,
     val searchQuery: String = "",
