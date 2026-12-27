@@ -142,13 +142,18 @@ class AdminActivityPolicyTest {
     }
 
     @Test
-    fun sandboxGovernanceToastKeys_coverAll69DistinctStringsAndSupportsFormatArg() {
-        assertEquals(69, AdminToastKey.entries.size)
+    fun sandboxGovernanceToastKeys_coverAll74DistinctStringsAndSupportsFormatArg() {
+        assertEquals(74, AdminToastKey.entries.size)
         assertTrue(AdminActivity.supportsFormatArg(AdminToastKey.SANDBOX_IDLE_REAPED))
         assertFalse(AdminActivity.supportsFormatArg(AdminToastKey.SANDBOX_PROCESS_STOPPED))
         assertFalse(AdminActivity.supportsFormatArg(AdminToastKey.SANDBOX_NO_IDLE_PROCESSES))
 
         val keysWithArg = setOf(
+            AdminToastKey.FOLDER_CREATED,
+            AdminToastKey.FOLDER_RENAMED,
+            AdminToastKey.FOLDER_DELETED,
+            AdminToastKey.FOLDER_UPDATED,
+            AdminToastKey.LITE_APP_FOLDER_UPDATED,
             AdminToastKey.CUSTOM_PROFILE_CREATED,
             AdminToastKey.CUSTOM_PROFILE_UPDATED,
             AdminToastKey.CUSTOM_PROFILE_DELETED,
@@ -172,7 +177,7 @@ class AdminActivityPolicyTest {
         val withoutArgStrings = AdminToastKey.entries.map { key ->
             AdminActivity.toastStringRes(key = key, hasFormatArg = false)
         }
-        assertEquals(69, withoutArgStrings.toSet().size)
+        assertEquals(74, withoutArgStrings.toSet().size)
     }
 
     @Test

@@ -33,6 +33,16 @@
     <string name="admin_toast_tag_renamed_named">Renamed tag to %1$s</string>
     <string name="admin_toast_tag_deleted">Tag deleted</string>
     <string name="admin_toast_tag_deleted_named">Deleted tag %1$s</string>
+    <string name="admin_toast_folder_created">Folder created</string>
+    <string name="admin_toast_folder_created_named">Created folder %1$s</string>
+    <string name="admin_toast_folder_renamed">Folder renamed</string>
+    <string name="admin_toast_folder_renamed_named">Renamed folder to %1$s</string>
+    <string name="admin_toast_folder_deleted">Folder deleted</string>
+    <string name="admin_toast_folder_deleted_named">Deleted folder %1$s</string>
+    <string name="admin_toast_folder_updated">Folder updated</string>
+    <string name="admin_toast_folder_updated_named">Updated folder %1$s</string>
+    <string name="admin_toast_lite_app_folder_updated">App folder updated</string>
+    <string name="admin_toast_lite_app_folder_updated_named">Moved %1$s</string>
     <string name="admin_toast_pref_updated">Preference updated</string>
     <string name="admin_toast_cache_cleared">Cache cleared</string>
     <string name="admin_toast_cookies_cleared">Cookies and site data cleared</string>

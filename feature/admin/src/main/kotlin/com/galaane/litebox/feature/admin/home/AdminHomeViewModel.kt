@@ -2,6 +2,7 @@ package com.galaane.litebox.feature.admin.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.galaane.litebox.core.database.HomeOrderEntry
 import com.galaane.litebox.core.database.LiteAppRepository
 import com.galaane.litebox.core.database.SandboxPolicyRepository
 import com.galaane.litebox.core.domain.SerializedWriteQueue
@@ -10,6 +11,7 @@ import com.galaane.litebox.core.domain.runCancellableCatching
 import com.galaane.litebox.core.domain.sandbox.SandboxUiSnapshotLoader
 import com.galaane.litebox.core.model.BrowserDestination
 import com.galaane.litebox.core.model.CustomSandboxProfile
+import com.galaane.litebox.core.model.Folder
 import com.galaane.litebox.core.model.LiteAppLaunchRequest
 import com.galaane.litebox.core.model.LiteAppsSortOrder
 import com.galaane.litebox.core.model.LiteAppsViewMode
@@ -38,7 +40,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 
@@ -143,9 +144,26 @@ class AdminHomeViewModel(
             AdminHomeEvent.ToggleViewMode -> handleToggleViewMode()
             is AdminHomeEvent.SelectSortOrder -> handleSelectSortOrder(event.sortOrder)
             AdminHomeEvent.ToggleReorderMode -> handleToggleReorderMode()
-            is AdminHomeEvent.MoveLiteApp -> handleMoveLiteApp(event.key, event.moveUp)
+            is AdminHomeEvent.MoveLiteApp -> handleMoveHomeEntry(HomeEntryKey.LiteApp(event.key), event.moveUp)
+            is AdminHomeEvent.MoveHomeEntry -> handleMoveHomeEntry(event.entryKey, event.moveUp)
             is AdminHomeEvent.OpenLiteApp -> handleOpenLiteApp(event.key)
-            is AdminHomeEvent.OpenLiteAppActions -> handleOpenLiteAppActions(event.key)
+            is AdminHomeEvent.OpenLiteAppActions -> handleOpenLiteAppActions(event.key, event.fromFolderId)
+            is AdminHomeEvent.OpenFolder -> handleOpenFolder(event.folderId)
+            is AdminHomeEvent.OpenFolderActions -> handleOpenFolderActions(event.folderId)
+            AdminHomeEvent.ToggleFolderReorderMode -> handleToggleFolderReorderMode()
+            is AdminHomeEvent.MoveFolderMember -> handleMoveFolderMember(event.folderId, event.liteAppKey, event.moveUp)
+            is AdminHomeEvent.OpenCreateFolder -> handleOpenCreateFolder(event.preselectedAppKeys, event.returnToFolderId)
+            is AdminHomeEvent.UpdateFolderDraftName -> handleUpdateFolderDraftName(event.name)
+            is AdminHomeEvent.ToggleFolderDraftAppSelection -> handleToggleFolderDraftAppSelection(event.liteAppKey)
+            AdminHomeEvent.SubmitCreateFolder -> handleSubmitCreateFolder()
+            is AdminHomeEvent.OpenManageFolderApps -> handleOpenManageFolderApps(event.folderId, event.returnToFolder)
+            AdminHomeEvent.SubmitManageFolderApps -> handleSubmitManageFolderApps()
+            is AdminHomeEvent.OpenRenameFolder -> handleOpenRenameFolder(event.folderId, event.returnToFolder)
+            AdminHomeEvent.SubmitRenameFolder -> handleSubmitRenameFolder()
+            is AdminHomeEvent.RequestDeleteFolder -> handleRequestDeleteFolder(event.folderId)
+            is AdminHomeEvent.ConfirmDeleteFolder -> handleConfirmDeleteFolder(event.folderId)
+            is AdminHomeEvent.RequestMoveToFolder -> handleRequestMoveToFolder(event.liteAppKey, event.returnToFolderId)
+            is AdminHomeEvent.ConfirmMoveToFolder -> handleConfirmMoveToFolder(event.liteAppKey, event.targetFolderId)
             is AdminHomeEvent.RequestEditLiteApp -> handleRequestEditLiteApp(event.key)
             is AdminHomeEvent.RequestPinShortcut -> handleRequestPinShortcut(event.key)
             is AdminHomeEvent.RequestChangeSandbox -> handleRequestChangeSandbox(event.key)
@@ -165,7 +183,8 @@ class AdminHomeViewModel(
             is AdminHomeEvent.MoveTag -> handleMoveTag(event.tagId, event.moveUp)
             is AdminHomeEvent.RequestDeleteTag -> handleRequestDeleteTag(event.tagId)
             is AdminHomeEvent.ConfirmDeleteTag -> handleConfirmDeleteTag(event.tagId)
-            AdminHomeEvent.DismissModal -> _state.update { it.copy(activeModal = null) }
+            AdminHomeEvent.DismissModal -> handleDismissModal()
+            AdminHomeEvent.CloseAllModals -> _state.update { it.copy(activeModal = null) }
         }
     }
 
@@ -240,12 +259,12 @@ class AdminHomeViewModel(
         }
     }
 
-    private fun handleMoveLiteApp(key: String, moveUp: Boolean) {
+    private fun handleMoveHomeEntry(entryKey: HomeEntryKey, moveUp: Boolean) {
         val current = _state.value
         if (!current.canReorder) return
 
-        val ordered = current.visibleItems.toMutableList()
-        val index = ordered.indexOfFirst { it.liteApp.key == key }
+        val ordered = current.visibleEntries.toMutableList()
+        val index = ordered.indexOfFirst { it.entryKey == entryKey }
         if (index == -1) return
 
         val targetIndex = if (moveUp) index - 1 else index + 1
@@ -254,18 +273,37 @@ class AdminHomeViewModel(
         val moving = ordered.removeAt(index)
         ordered.add(targetIndex, moving)
 
-        val reindexed = ordered.mapIndexed { idx, item ->
-            item.copy(liteApp = item.liteApp.copy(displayOrder = idx.toLong()))
+        val appOrderByKey = mutableMapOf<String, Long>()
+        val folderOrderById = mutableMapOf<Long, Long>()
+        val orderEntries = ordered.mapIndexed { idx, entry ->
+            when (entry) {
+                is HomeEntryUi.LiteApp -> {
+                    appOrderByKey[entry.item.liteApp.key] = idx.toLong()
+                    HomeOrderEntry.LiteApp(entry.item.liteApp.key)
+                }
+                is HomeEntryUi.Folder -> {
+                    folderOrderById[entry.folderItem.folder.id] = idx.toLong()
+                    HomeOrderEntry.Folder(entry.folderItem.folder.id)
+                }
+            }
         }
-        val orderedKeys = reindexed.map { it.liteApp.key }
+
         mutationCounter.incrementAndGet()
         _state.update { state ->
-            recomputeDerivedState(state.copy(allItems = reindexed))
+            val updatedItems = state.allItems.map { item ->
+                val newOrder = appOrderByKey[item.liteApp.key]
+                if (newOrder != null) item.copy(liteApp = item.liteApp.copy(displayOrder = newOrder)) else item
+            }
+            val updatedFolders = state.folders.map { folderUi ->
+                val newOrder = folderOrderById[folderUi.folder.id]
+                if (newOrder != null) folderUi.copy(folder = folderUi.folder.copy(displayOrder = newOrder)) else folderUi
+            }
+            recomputeDerivedState(state.copy(allItems = updatedItems, folders = updatedFolders))
         }
 
         enqueuePersistenceWrite {
             runCancellableCatching {
-                liteAppRepository.reorderLiteApps(orderedKeys)
+                liteAppRepository.reorderHomeEntries(orderEntries)
             }.onFailure {
                 emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
                 reloadLatestSnapshotIntoState()
@@ -288,9 +326,10 @@ class AdminHomeViewModel(
         )
     }
 
-    private fun handleOpenLiteAppActions(key: String) {
+    private fun handleOpenLiteAppActions(key: String, fromFolderId: Long?) {
         val item = findItemByKey(key) ?: return
-        _state.update { it.copy(activeModal = AdminHomeModal.LiteAppActions(item)) }
+        val validReturnFolderId = fromFolderId?.takeIf { id -> _state.value.folders.any { it.folder.id == id } }
+        _state.update { it.copy(activeModal = AdminHomeModal.LiteAppActions(item, returnToFolderId = validReturnFolderId)) }
     }
 
     private fun handleRequestEditLiteApp(key: String) {
@@ -663,6 +702,424 @@ class AdminHomeViewModel(
         }
     }
 
+    // --- Home Folder CRUD, Membership & Reordering ---
+
+    private fun handleOpenFolder(folderId: Long) {
+        if (_state.value.folders.none { it.folder.id == folderId }) return
+        _state.update { it.copy(activeModal = AdminHomeModal.FolderContents(folderId = folderId)) }
+    }
+
+    private fun handleOpenFolderActions(folderId: Long) {
+        if (_state.value.folders.none { it.folder.id == folderId }) return
+        _state.update { it.copy(activeModal = AdminHomeModal.FolderActions(folderId = folderId)) }
+    }
+
+    private fun handleToggleFolderReorderMode() {
+        _state.update { current ->
+            val modal = current.activeModal as? AdminHomeModal.FolderContents ?: return@update current
+            val folderItem = current.folders.firstOrNull { it.folder.id == modal.folderId } ?: return@update current
+            val allowReorder = current.sortOrder == LiteAppsSortOrder.MANUAL && folderItem.items.size > 1
+            current.copy(activeModal = modal.copy(isReorderMode = if (allowReorder) !modal.isReorderMode else false))
+        }
+    }
+
+    private fun handleMoveFolderMember(folderId: Long, liteAppKey: String, moveUp: Boolean) {
+        val current = _state.value
+        if (current.sortOrder != LiteAppsSortOrder.MANUAL) return
+        val folderItem = current.folders.firstOrNull { it.folder.id == folderId } ?: return
+        val ordered = folderItem.items.toMutableList()
+        val index = ordered.indexOfFirst { it.liteApp.key == liteAppKey }
+        if (index == -1) return
+        val targetIndex = if (moveUp) index - 1 else index + 1
+        if (targetIndex !in ordered.indices) return
+
+        val moving = ordered.removeAt(index)
+        ordered.add(targetIndex, moving)
+        val orderByKey = ordered.mapIndexed { idx, item -> item.liteApp.key to idx.toLong() }.toMap()
+        val orderedKeys = ordered.map { it.liteApp.key }
+
+        mutationCounter.incrementAndGet()
+        _state.update { state ->
+            val updatedItems = state.allItems.map { item ->
+                val newOrder = orderByKey[item.liteApp.key]
+                if (newOrder != null) item.copy(folderDisplayOrder = newOrder) else item
+            }
+            recomputeDerivedState(state.copy(allItems = updatedItems))
+        }
+
+        enqueuePersistenceWrite {
+            runCancellableCatching {
+                liteAppRepository.reorderFolderMembers(folderId, orderedKeys)
+            }.onFailure {
+                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
+                reloadLatestSnapshotIntoState()
+            }
+        }
+    }
+
+    private fun handleOpenCreateFolder(preselectedAppKeys: Set<String>, returnToFolderId: Long?) {
+        val validKeys = _state.value.allItems.map { it.liteApp.key }.toSet()
+        val validReturnId = returnToFolderId?.takeIf { id -> _state.value.folders.any { it.folder.id == id } }
+        _state.update {
+            it.copy(
+                activeModal = AdminHomeModal.CreateFolder(
+                    selectedAppKeys = preselectedAppKeys.intersect(validKeys),
+                    returnToFolderId = validReturnId,
+                ),
+            )
+        }
+    }
+
+    private fun handleUpdateFolderDraftName(name: String) {
+        _state.update { current ->
+            val updatedModal = when (val modal = current.activeModal) {
+                is AdminHomeModal.CreateFolder -> modal.copy(draftName = name, error = null)
+                is AdminHomeModal.RenameFolder -> modal.copy(draftName = name, error = null)
+                else -> return@update current
+            }
+            current.copy(activeModal = updatedModal)
+        }
+    }
+
+    private fun handleToggleFolderDraftAppSelection(liteAppKey: String) {
+        _state.update { current ->
+            val updatedModal = when (val modal = current.activeModal) {
+                is AdminHomeModal.CreateFolder -> {
+                    val next = if (liteAppKey in modal.selectedAppKeys) {
+                        modal.selectedAppKeys - liteAppKey
+                    } else {
+                        modal.selectedAppKeys + liteAppKey
+                    }
+                    modal.copy(selectedAppKeys = next)
+                }
+                is AdminHomeModal.ManageFolderApps -> {
+                    val next = if (liteAppKey in modal.selectedAppKeys) {
+                        modal.selectedAppKeys - liteAppKey
+                    } else {
+                        modal.selectedAppKeys + liteAppKey
+                    }
+                    modal.copy(selectedAppKeys = next)
+                }
+                else -> return@update current
+            }
+            current.copy(activeModal = updatedModal)
+        }
+    }
+
+    private fun handleSubmitCreateFolder() {
+        val modal = _state.value.activeModal as? AdminHomeModal.CreateFolder ?: return
+        val normalizedName = AdminUrlValidators.normalizeFolderName(modal.draftName).getOrElse { error ->
+            _state.update {
+                it.copy(activeModal = modal.copy(error = error.message ?: INVALID_FOLDER_ERROR))
+            }
+            return
+        }
+        val current = _state.value
+        if (current.folders.any { it.folder.name.equals(normalizedName, ignoreCase = true) }) {
+            _state.update {
+                it.copy(activeModal = modal.copy(error = DUPLICATE_FOLDER_ERROR))
+            }
+            return
+        }
+        val initialOrder = HomeFolderPolicy.computeInitialFolderDisplayOrder(
+            selectedAppKeys = modal.selectedAppKeys,
+            allItems = current.allItems,
+            existingFolders = current.folders.map { it.folder },
+        )
+        val orderedMemberKeys = current.allItems
+            .asSequence()
+            .filter { it.liteApp.key in modal.selectedAppKeys }
+            .map { it.liteApp.key }
+            .toList()
+
+        mutationCounter.incrementAndGet()
+        _state.update { it.copy(activeModal = null) }
+        enqueuePersistenceWrite {
+            runCancellableCatching {
+                val created = liteAppRepository.createFolderWithMembers(
+                    name = normalizedName,
+                    displayOrder = initialOrder,
+                    memberKeys = orderedMemberKeys,
+                )
+                if (created != null) {
+                    reloadLatestSnapshotIntoState()
+                }
+                created
+            }.onSuccess { created ->
+                if (created != null) {
+                    emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_CREATED, arg = created.name))
+                    emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+                }
+            }.onFailure {
+                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
+                reloadLatestSnapshotIntoState()
+            }
+        }
+    }
+
+    private fun handleOpenManageFolderApps(folderId: Long, returnToFolder: Boolean) {
+        val folderItem = _state.value.folders.firstOrNull { it.folder.id == folderId } ?: return
+        _state.update {
+            it.copy(
+                activeModal = AdminHomeModal.ManageFolderApps(
+                    folderId = folderItem.folder.id,
+                    selectedAppKeys = folderItem.items.map { item -> item.liteApp.key }.toSet(),
+                    returnToFolder = returnToFolder,
+                ),
+            )
+        }
+    }
+
+    private fun handleSubmitManageFolderApps() {
+        val modal = _state.value.activeModal as? AdminHomeModal.ManageFolderApps ?: return
+        val current = _state.value
+        val folderItem = current.folders.firstOrNull { it.folder.id == modal.folderId } ?: run {
+            _state.update { it.copy(activeModal = null) }
+            return
+        }
+        val retainedKeys = folderItem.items
+            .asSequence()
+            .map { it.liteApp.key }
+            .filter { it in modal.selectedAppKeys }
+            .toList()
+        val retainedSet = retainedKeys.toSet()
+        val addedKeys = current.allItems
+            .asSequence()
+            .map { it.liteApp.key }
+            .filter { it in modal.selectedAppKeys && it !in retainedSet }
+            .toList()
+        val orderedKeys = retainedKeys + addedKeys
+        val orderByKey = orderedKeys.mapIndexed { idx, key -> key to idx.toLong() }.toMap()
+        val nextModal = if (modal.returnToFolder) AdminHomeModal.FolderContents(modal.folderId) else null
+
+        mutationCounter.incrementAndGet()
+        _state.update { state ->
+            val updatedItems = state.allItems.map { item ->
+                val newOrder = orderByKey[item.liteApp.key]
+                when {
+                    newOrder != null -> item.copy(
+                        folderId = folderItem.folder.id,
+                        folderName = folderItem.folder.name,
+                        folderDisplayOrder = newOrder,
+                    )
+                    item.folderId == folderItem.folder.id -> item.copy(
+                        folderId = null,
+                        folderName = null,
+                        folderDisplayOrder = null,
+                    )
+                    else -> item
+                }
+            }
+            recomputeDerivedState(state.copy(allItems = updatedItems, activeModal = nextModal))
+        }
+
+        enqueuePersistenceWrite {
+            runCancellableCatching {
+                liteAppRepository.setFolderMembers(modal.folderId, orderedKeys)
+            }.onSuccess {
+                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_UPDATED, arg = folderItem.folder.name))
+                emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+            }.onFailure {
+                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
+                reloadLatestSnapshotIntoState()
+            }
+        }
+    }
+
+    private fun handleOpenRenameFolder(folderId: Long, returnToFolder: Boolean) {
+        val folderItem = _state.value.folders.firstOrNull { it.folder.id == folderId } ?: return
+        _state.update {
+            it.copy(
+                activeModal = AdminHomeModal.RenameFolder(
+                    folderId = folderItem.folder.id,
+                    originalName = folderItem.folder.name,
+                    draftName = folderItem.folder.name,
+                    returnToFolder = returnToFolder,
+                ),
+            )
+        }
+    }
+
+    private fun handleSubmitRenameFolder() {
+        val modal = _state.value.activeModal as? AdminHomeModal.RenameFolder ?: return
+        val normalizedName = AdminUrlValidators.normalizeFolderName(modal.draftName).getOrElse { error ->
+            _state.update {
+                it.copy(activeModal = modal.copy(error = error.message ?: INVALID_FOLDER_ERROR))
+            }
+            return
+        }
+        val current = _state.value
+        if (current.folders.any { it.folder.id != modal.folderId && it.folder.name.equals(normalizedName, ignoreCase = true) }) {
+            _state.update {
+                it.copy(activeModal = modal.copy(error = DUPLICATE_FOLDER_ERROR))
+            }
+            return
+        }
+        val nextModal = if (modal.returnToFolder) AdminHomeModal.FolderContents(modal.folderId) else null
+        if (normalizedName == modal.originalName) {
+            _state.update { it.copy(activeModal = nextModal) }
+            return
+        }
+
+        mutationCounter.incrementAndGet()
+        _state.update { state ->
+            val updatedFolders = state.folders.map { existing ->
+                if (existing.folder.id == modal.folderId) {
+                    existing.copy(folder = existing.folder.copy(name = normalizedName))
+                } else {
+                    existing
+                }
+            }
+            val updatedItems = state.allItems.map { item ->
+                if (item.folderId == modal.folderId) item.copy(folderName = normalizedName) else item
+            }
+            recomputeDerivedState(
+                state.copy(allItems = updatedItems, folders = updatedFolders, activeModal = nextModal),
+            )
+        }
+
+        enqueuePersistenceWrite {
+            runCancellableCatching {
+                liteAppRepository.renameFolder(modal.folderId, normalizedName)
+            }.onSuccess { renamed ->
+                if (renamed) {
+                    emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_RENAMED, arg = normalizedName))
+                    emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+                }
+            }.onFailure {
+                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
+                reloadLatestSnapshotIntoState()
+            }
+        }
+    }
+
+    private fun handleRequestDeleteFolder(folderId: Long) {
+        val folderItem = _state.value.folders.firstOrNull { it.folder.id == folderId } ?: return
+        _state.update {
+            it.copy(
+                activeModal = AdminHomeModal.ConfirmDeleteFolder(
+                    folderId = folderItem.folder.id,
+                    folderName = folderItem.folder.name,
+                    memberCount = folderItem.items.size,
+                ),
+            )
+        }
+    }
+
+    private fun handleConfirmDeleteFolder(folderId: Long) {
+        val folderItem = _state.value.folders.firstOrNull { it.folder.id == folderId }
+        _state.update { it.copy(activeModal = null) }
+        if (folderItem == null) return
+
+        mutationCounter.incrementAndGet()
+        _state.update { state ->
+            val updatedFolders = state.folders.filterNot { it.folder.id == folderId }
+            val updatedItems = state.allItems.map { item ->
+                if (item.folderId == folderId) {
+                    item.copy(folderId = null, folderName = null, folderDisplayOrder = null)
+                } else {
+                    item
+                }
+            }
+            recomputeDerivedState(state.copy(allItems = updatedItems, folders = updatedFolders))
+        }
+
+        enqueuePersistenceWrite {
+            runCancellableCatching {
+                liteAppRepository.deleteFolder(folderId)
+            }.onSuccess {
+                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_DELETED, arg = folderItem.folder.name))
+                emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+            }.onFailure {
+                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
+                reloadLatestSnapshotIntoState()
+            }
+        }
+    }
+
+    private fun handleRequestMoveToFolder(liteAppKey: String, returnToFolderId: Long?) {
+        val item = findItemByKey(liteAppKey) ?: return
+        val validReturnId = returnToFolderId?.takeIf { id -> _state.value.folders.any { it.folder.id == id } }
+        _state.update {
+            it.copy(
+                activeModal = AdminHomeModal.MoveToFolder(
+                    liteAppKey = item.liteApp.key,
+                    liteAppName = item.liteApp.name,
+                    currentFolderId = item.folderId,
+                    returnToFolderId = validReturnId,
+                ),
+            )
+        }
+    }
+
+    private fun handleConfirmMoveToFolder(liteAppKey: String, targetFolderId: Long?) {
+        val current = _state.value
+        val item = findItemByKey(liteAppKey) ?: run {
+            _state.update { it.copy(activeModal = null) }
+            return
+        }
+        val moveModal = current.activeModal as? AdminHomeModal.MoveToFolder
+        val returnFolderId = moveModal?.returnToFolderId?.takeIf { id -> current.folders.any { it.folder.id == id } }
+        val nextModal = returnFolderId?.let { AdminHomeModal.FolderContents(it) }
+        if (item.folderId == targetFolderId) {
+            _state.update { it.copy(activeModal = nextModal) }
+            return
+        }
+        val targetFolder = targetFolderId?.let { id -> current.folders.firstOrNull { it.folder.id == id } }
+        if (targetFolderId != null && targetFolder == null) {
+            _state.update { it.copy(activeModal = nextModal) }
+            return
+        }
+        val nextMemberOrder = targetFolder?.let { folder ->
+            (folder.items.mapNotNull { it.folderDisplayOrder }.maxOrNull() ?: -1L) + 1L
+        }
+
+        mutationCounter.incrementAndGet()
+        _state.update { state ->
+            val updatedItems = state.allItems.map { existing ->
+                if (existing.liteApp.key == liteAppKey) {
+                    existing.copy(
+                        folderId = targetFolder?.folder?.id,
+                        folderName = targetFolder?.folder?.name,
+                        folderDisplayOrder = nextMemberOrder,
+                    )
+                } else {
+                    existing
+                }
+            }
+            recomputeDerivedState(state.copy(allItems = updatedItems, activeModal = nextModal))
+        }
+
+        enqueuePersistenceWrite {
+            runCancellableCatching {
+                liteAppRepository.setLiteAppFolder(liteAppKey, targetFolderId)
+            }.onSuccess {
+                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.LITE_APP_FOLDER_UPDATED, arg = item.liteApp.name))
+                emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+            }.onFailure {
+                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
+                reloadLatestSnapshotIntoState()
+            }
+        }
+    }
+
+    private fun handleDismissModal() {
+        _state.update { current ->
+            val returnFolderId = when (val modal = current.activeModal) {
+                is AdminHomeModal.LiteAppActions -> modal.returnToFolderId
+                is AdminHomeModal.MoveToFolder -> modal.returnToFolderId
+                is AdminHomeModal.CreateFolder -> modal.returnToFolderId
+                is AdminHomeModal.ManageFolderApps -> modal.folderId.takeIf { modal.returnToFolder }
+                is AdminHomeModal.RenameFolder -> modal.folderId.takeIf { modal.returnToFolder }
+                else -> null
+            }
+            val nextModal = returnFolderId
+                ?.takeIf { id -> current.folders.any { it.folder.id == id } }
+                ?.let { AdminHomeModal.FolderContents(it) }
+            current.copy(activeModal = nextModal)
+        }
+    }
+
     // --- Snapshot Loading & Derived State ---
 
     private fun launchRefresh(showLoading: Boolean) {
@@ -745,15 +1202,22 @@ class AdminHomeViewModel(
             val validSelectedTagId = current.selectedTagId?.takeIf { selectedId ->
                 updatedTags.any { it.tag.id == selectedId }
             }
+            val updatedFolders = HomeFolderPolicy.buildFolderItems(
+                folders = current.folders.map { it.folder },
+                items = updatedItems,
+                sortOrder = current.sortOrder,
+            )
             recomputeDerivedState(
                 current.copy(
                     allItems = updatedItems,
                     tags = updatedTags,
                     selectedTagId = validSelectedTagId,
-                    activeModal = reconcileActiveModal(
+                    activeModal = AdminHomeModalReconciler.reconcile(
                         modal = current.activeModal,
                         items = updatedItems,
                         tags = updatedTags,
+                        folders = updatedFolders,
+                        sortOrder = current.sortOrder,
                     ),
                 ),
             )
@@ -765,15 +1229,23 @@ class AdminHomeViewModel(
             val validSelectedTagId = current.selectedTagId?.takeIf { selectedId ->
                 snapshot.tags.any { it.tag.id == selectedId }
             }
-            val updatedModal = reconcileActiveModal(
+            val folderItems = HomeFolderPolicy.buildFolderItems(
+                folders = snapshot.folders,
+                items = snapshot.items,
+                sortOrder = snapshot.sortOrder,
+            )
+            val updatedModal = AdminHomeModalReconciler.reconcile(
                 modal = current.activeModal,
                 items = snapshot.items,
                 tags = snapshot.tags,
+                folders = folderItems,
+                sortOrder = snapshot.sortOrder,
             )
             recomputeDerivedState(
                 current.copy(
                     isLoading = false,
                     allItems = snapshot.items,
+                    folders = folderItems,
                     tags = snapshot.tags,
                     selectedTagId = validSelectedTagId,
                     viewMode = snapshot.viewMode,
@@ -789,57 +1261,15 @@ class AdminHomeViewModel(
         }
     }
 
-    private fun reconcileActiveModal(
-        modal: AdminHomeModal?,
-        items: List<HomeLiteAppItemUi>,
-        tags: List<TagSummaryUi>,
-    ): AdminHomeModal? = when (modal) {
-        null -> null
-        is AdminHomeModal.CreateTag -> modal
-        is AdminHomeModal.LiteAppActions -> {
-            items.firstOrNull { it.liteApp.key == modal.item.liteApp.key }
-                ?.let { AdminHomeModal.LiteAppActions(it) }
-        }
-        is AdminHomeModal.ChangeSandbox -> {
-            items.firstOrNull { it.liteApp.key == modal.liteAppKey }?.let { refreshed ->
-                modal.copy(
-                    liteAppName = refreshed.liteApp.name,
-                    currentSandbox = refreshed.sandbox,
-                    currentSandboxId = refreshed.sandboxId,
-                )
-            }
-        }
-        is AdminHomeModal.ConfirmDeleteLiteApp -> {
-            items.firstOrNull { it.liteApp.key == modal.liteAppKey }?.let { refreshed ->
-                modal.copy(liteAppName = refreshed.liteApp.name)
-            }
-        }
-        is AdminHomeModal.IncognitoEditPrompt -> {
-            items.firstOrNull { it.liteApp.key == modal.liteAppKey }
-                ?.takeIf { it.sandbox == Sandbox.INCOGNITO }
-                ?.let { refreshed -> modal.copy(liteAppName = refreshed.liteApp.name) }
-        }
-        is AdminHomeModal.RenameTag -> {
-            tags.firstOrNull { it.tag.id == modal.tagId }?.let { refreshed ->
-                modal.copy(originalName = refreshed.tag.name)
-            }
-        }
-        is AdminHomeModal.ConfirmDeleteTag -> {
-            tags.firstOrNull { it.tag.id == modal.tagId }?.let { refreshed ->
-                modal.copy(
-                    tagName = refreshed.tag.name,
-                    assignedCount = refreshed.liteAppCount,
-                )
-            }
-        }
-    }
-
     private suspend fun loadHomeSnapshot(
         previousItemsByKey: Map<String, HomeLiteAppItemUi>,
     ): HomeSnapshot = withContext(ioDispatcher) {
         val liteApps = liteAppRepository.getLiteAppsForHome()
         val allTags = liteAppRepository.getAllTags()
         val tagIdsByLiteApp = liteAppRepository.getTagIdsByLiteApp()
+        val allFolders = liteAppRepository.getAllFolders()
+        val folderById = allFolders.associateBy { it.id }
+        val membershipByAppKey = liteAppRepository.getAllFolderMemberships().associateBy { it.liteAppKey }
         val sandboxSnapshot = sandboxSnapshotLoader.loadUiSnapshot(
             supportsMultiProfileProvider = {
                 biometricCapabilityGateway?.isMultiProfileSupported() ?: true
@@ -854,6 +1284,8 @@ class AdminHomeViewModel(
             val iconInfo = LiteAppIconStore.existingIconInfoOrNull(filesDir, app.key, ioDispatcher)
             val prev = previousItemsByKey[app.key]
             val iconVersion = resolveIconVersion(prev = prev, iconInfo = iconInfo)
+            val membership = membershipByAppKey[app.key]
+            val folder = membership?.let { folderById[it.folderId] }
             HomeLiteAppItemUi(
                 liteApp = app,
                 sandbox = resolved.sandbox,
@@ -863,6 +1295,9 @@ class AdminHomeViewModel(
                 tagIds = tagIdsByLiteApp[app.key].orEmpty(),
                 sandboxId = resolved.sandboxId,
                 customProfile = resolved.customProfile,
+                folderId = folder?.id,
+                folderName = folder?.name,
+                folderDisplayOrder = membership?.displayOrder,
             )
         }
 
@@ -870,6 +1305,7 @@ class AdminHomeViewModel(
 
         HomeSnapshot(
             items = items,
+            folders = allFolders,
             tags = tagSummaries,
             viewMode = viewMode,
             sortOrder = sortOrder,
@@ -932,65 +1368,42 @@ class AdminHomeViewModel(
     }
 
     private fun recomputeDerivedState(state: AdminHomeUiState): AdminHomeUiState {
-        val sortedAll = sortItems(state.allItems, state.sortOrder)
-        val visible = filterItems(sortedAll, state.selectedTagId, state.searchQuery)
-        // Review Focus #5: Manual reorder is enabled only for unfiltered MANUAL sort with >1 item.
-        val canReorder = state.sortOrder == LiteAppsSortOrder.MANUAL &&
-            state.searchQuery.isBlank() &&
-            state.selectedTagId == null &&
-            sortedAll.size > 1
+        val sortedAll = HomeFolderPolicy.sortLiteApps(state.allItems, state.sortOrder)
+        val folderItems = HomeFolderPolicy.buildFolderItems(
+            folders = state.folders.map { it.folder },
+            items = sortedAll,
+            sortOrder = state.sortOrder,
+        )
+        val visibleEntries = HomeFolderPolicy.computeVisibleEntries(
+            allItems = sortedAll,
+            folderItems = folderItems,
+            selectedTagId = state.selectedTagId,
+            searchQuery = state.searchQuery,
+            sortOrder = state.sortOrder,
+        )
+        val visibleApps = visibleEntries.mapNotNull { (it as? HomeEntryUi.LiteApp)?.item }
+        val canReorder = HomeFolderPolicy.canReorderHome(
+            sortOrder = state.sortOrder,
+            searchQuery = state.searchQuery,
+            selectedTagId = state.selectedTagId,
+            visibleEntries = visibleEntries,
+        )
+        val reconciledModal = AdminHomeModalReconciler.reconcile(
+            modal = state.activeModal,
+            items = sortedAll,
+            tags = state.tags,
+            folders = folderItems,
+            sortOrder = state.sortOrder,
+        )
         return state.copy(
             allItems = sortedAll,
-            visibleItems = visible,
+            folders = folderItems,
+            visibleEntries = visibleEntries,
+            visibleItems = visibleApps,
             canReorder = canReorder,
             isReorderMode = if (canReorder) state.isReorderMode else false,
+            activeModal = reconciledModal,
         )
-    }
-
-    private fun sortItems(
-        items: List<HomeLiteAppItemUi>,
-        sortOrder: LiteAppsSortOrder,
-    ): List<HomeLiteAppItemUi> = when (sortOrder) {
-        LiteAppsSortOrder.MANUAL -> items.sortedWith(
-            compareBy<HomeLiteAppItemUi>(
-                { it.liteApp.displayOrder ?: Long.MAX_VALUE },
-                { it.liteApp.name.lowercase(Locale.ROOT) },
-                { it.liteApp.key },
-            ),
-        )
-        LiteAppsSortOrder.ALPHABETICAL -> items.sortedWith(
-            compareBy<HomeLiteAppItemUi>(
-                { it.liteApp.name.lowercase(Locale.ROOT) },
-                { it.liteApp.key },
-            ),
-        )
-        LiteAppsSortOrder.SANDBOX -> items.sortedWith(
-            compareBy<HomeLiteAppItemUi>(
-                { if (it.sandboxId is SandboxId.BuiltIn) Sandbox.entries.indexOf(it.sandbox) else Sandbox.entries.size },
-                { (it.customProfile?.displayName ?: it.sandboxId.storageKey).lowercase(Locale.ROOT) },
-                { it.liteApp.displayOrder ?: Long.MAX_VALUE },
-                { it.liteApp.name.lowercase(Locale.ROOT) },
-                { it.liteApp.key },
-            ),
-        )
-    }
-
-    private fun filterItems(
-        sortedItems: List<HomeLiteAppItemUi>,
-        selectedTagId: Long?,
-        searchQuery: String,
-    ): List<HomeLiteAppItemUi> {
-        val trimmedQuery = searchQuery.trim()
-        if (selectedTagId == null && trimmedQuery.isEmpty()) {
-            return sortedItems
-        }
-        return sortedItems.filter { item ->
-            val matchesTag = selectedTagId == null || selectedTagId in item.tagIds
-            val matchesSearch = trimmedQuery.isEmpty() ||
-                item.liteApp.name.contains(trimmedQuery, ignoreCase = true) ||
-                item.liteApp.startUrl.contains(trimmedQuery, ignoreCase = true)
-            matchesTag && matchesSearch
-        }
     }
 
     // --- Helpers & Single-Writer FIFO Queue ---
@@ -1003,6 +1416,8 @@ class AdminHomeViewModel(
             when (current.activeModal) {
                 is AdminHomeModal.LiteAppActions,
                 is AdminHomeModal.IncognitoEditPrompt,
+                is AdminHomeModal.FolderContents,
+                is AdminHomeModal.FolderActions,
                 -> current.copy(activeModal = null)
                 else -> current
             }
@@ -1025,6 +1440,7 @@ class AdminHomeViewModel(
 
     private data class HomeSnapshot(
         val items: List<HomeLiteAppItemUi>,
+        val folders: List<Folder>,
         val tags: List<TagSummaryUi>,
         val viewMode: LiteAppsViewMode,
         val sortOrder: LiteAppsSortOrder,
@@ -1038,5 +1454,7 @@ class AdminHomeViewModel(
     companion object {
         private const val INVALID_TAG_ERROR: String = "Invalid tag name"
         private const val DUPLICATE_TAG_ERROR: String = "Tag already exists"
+        private const val INVALID_FOLDER_ERROR: String = "Invalid folder name"
+        private const val DUPLICATE_FOLDER_ERROR: String = "Folder already exists"
     }
 }

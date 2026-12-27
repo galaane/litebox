@@ -111,7 +111,10 @@ data class AdminHomeUiState(
 /** In-window modal dialog states owned by `AdminHomeViewModel`. */
 sealed interface AdminHomeModal {
     @Immutable
-    data class LiteAppActions(val item: HomeLiteAppItemUi) : AdminHomeModal
+    data class LiteAppActions(
+        val item: HomeLiteAppItemUi,
+        val returnToFolderId: Long? = null,
+    ) : AdminHomeModal
 
     @Immutable
     data class ChangeSandbox(
@@ -153,6 +156,56 @@ sealed interface AdminHomeModal {
         val tagName: String,
         val assignedCount: Int,
     ) : AdminHomeModal
+
+    @Immutable
+    data class FolderContents(
+        val folderId: Long,
+        val isReorderMode: Boolean = false,
+    ) : AdminHomeModal
+
+    @Immutable
+    data class FolderActions(
+        val folderId: Long,
+    ) : AdminHomeModal
+
+    @Immutable
+    data class CreateFolder(
+        val draftName: String = "",
+        val selectedAppKeys: Set<String> = emptySet(),
+        val error: String? = null,
+        val returnToFolderId: Long? = null,
+    ) : AdminHomeModal
+
+    @Immutable
+    data class ManageFolderApps(
+        val folderId: Long,
+        val selectedAppKeys: Set<String>,
+        val returnToFolder: Boolean = true,
+    ) : AdminHomeModal
+
+    @Immutable
+    data class RenameFolder(
+        val folderId: Long,
+        val originalName: String,
+        val draftName: String,
+        val error: String? = null,
+        val returnToFolder: Boolean = false,
+    ) : AdminHomeModal
+
+    @Immutable
+    data class ConfirmDeleteFolder(
+        val folderId: Long,
+        val folderName: String,
+        val memberCount: Int,
+    ) : AdminHomeModal
+
+    @Immutable
+    data class MoveToFolder(
+        val liteAppKey: String,
+        val liteAppName: String,
+        val currentFolderId: Long?,
+        val returnToFolderId: Long? = null,
+    ) : AdminHomeModal
 }
 
 /** User events dispatched from `HomeScreen` and `TagsSettingsScreen`. */
@@ -163,8 +216,28 @@ sealed interface AdminHomeEvent {
     data class SelectSortOrder(val sortOrder: LiteAppsSortOrder) : AdminHomeEvent
     data object ToggleReorderMode : AdminHomeEvent
     data class MoveLiteApp(val key: String, val moveUp: Boolean) : AdminHomeEvent
+    data class MoveHomeEntry(val entryKey: HomeEntryKey, val moveUp: Boolean) : AdminHomeEvent
     data class OpenLiteApp(val key: String) : AdminHomeEvent
-    data class OpenLiteAppActions(val key: String) : AdminHomeEvent
+    data class OpenLiteAppActions(val key: String, val fromFolderId: Long? = null) : AdminHomeEvent
+    data class OpenFolder(val folderId: Long) : AdminHomeEvent
+    data class OpenFolderActions(val folderId: Long) : AdminHomeEvent
+    data object ToggleFolderReorderMode : AdminHomeEvent
+    data class MoveFolderMember(val folderId: Long, val liteAppKey: String, val moveUp: Boolean) : AdminHomeEvent
+    data class OpenCreateFolder(
+        val preselectedAppKeys: Set<String> = emptySet(),
+        val returnToFolderId: Long? = null,
+    ) : AdminHomeEvent
+    data class UpdateFolderDraftName(val name: String) : AdminHomeEvent
+    data class ToggleFolderDraftAppSelection(val liteAppKey: String) : AdminHomeEvent
+    data object SubmitCreateFolder : AdminHomeEvent
+    data class OpenManageFolderApps(val folderId: Long, val returnToFolder: Boolean = true) : AdminHomeEvent
+    data object SubmitManageFolderApps : AdminHomeEvent
+    data class OpenRenameFolder(val folderId: Long, val returnToFolder: Boolean = false) : AdminHomeEvent
+    data object SubmitRenameFolder : AdminHomeEvent
+    data class RequestDeleteFolder(val folderId: Long) : AdminHomeEvent
+    data class ConfirmDeleteFolder(val folderId: Long) : AdminHomeEvent
+    data class RequestMoveToFolder(val liteAppKey: String, val returnToFolderId: Long? = null) : AdminHomeEvent
+    data class ConfirmMoveToFolder(val liteAppKey: String, val targetFolderId: Long?) : AdminHomeEvent
     data class RequestEditLiteApp(val key: String) : AdminHomeEvent
     data class RequestPinShortcut(val key: String) : AdminHomeEvent
     data class RequestChangeSandbox(val key: String) : AdminHomeEvent
@@ -182,6 +255,7 @@ sealed interface AdminHomeEvent {
     data class RequestDeleteTag(val tagId: Long) : AdminHomeEvent
     data class ConfirmDeleteTag(val tagId: Long) : AdminHomeEvent
     data object DismissModal : AdminHomeEvent
+    data object CloseAllModals : AdminHomeEvent
 }
 
 /** One-shot side effects emitted by `AdminHomeViewModel` for `AdminActivity` coordination. */

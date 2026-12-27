@@ -24,11 +24,12 @@
 
     <!-- Home Screen -->
     <string name="admin_home_title">LiteBox</string>
+    <string name="admin_home_create_folder_cd">Create Folder</string>
     <string name="admin_home_library_cd">Lite Apps Library</string>
     <string name="admin_home_settings_cd">Settings</string>
     <string name="admin_home_create_lite_app_cd">Create Lite App</string>
     <string name="admin_home_search_label">Search Lite Apps</string>
-    <string name="admin_home_search_placeholder">Filter by name or URL</string>
+    <string name="admin_home_search_placeholder">Filter by name, URL, or folder</string>
     <string name="admin_home_tag_all">All</string>
     <string name="admin_home_tag_chip_label">%1$s (%2$d)</string>
     <string name="admin_home_switch_to_grid_cd">Switch to grid view</string>
@@ -41,6 +42,13 @@
     <string name="admin_home_reorder_done">Done</string>
     <string name="admin_home_reorder_active">Reorder mode active</string>
     <string name="admin_home_more_actions_cd">More actions for %1$s</string>
+    <string name="admin_home_folder_in_label">In %1$s</string>
+    <plurals name="admin_home_folder_app_count">
+        <item quantity="zero">0 apps</item>
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <string name="admin_home_folder_list_summary">%1$s · %2$s</string>
     <string name="admin_home_empty_title">No Lite Apps yet</string>
     <string name="admin_home_empty_body">Create a Lite App for any website or install one from the Library.</string>
     <string name="admin_home_empty_create">Create Lite App</string>
@@ -54,8 +62,36 @@
     <string name="admin_modal_action_edit">Lite App Settings</string>
     <string name="admin_modal_action_pin">Add to Home Screen</string>
     <string name="admin_modal_action_change_sandbox">Change Sandbox</string>
+    <string name="admin_modal_action_move_to_folder">Move to Folder</string>
+    <string name="admin_modal_action_move_to_folder_current">Folder: %1$s</string>
     <string name="admin_modal_action_export_litebox">Export .litebox</string>
     <string name="admin_modal_action_delete">Delete Lite App</string>
+    <string name="admin_modal_folder_action_open">Open Folder</string>
+    <string name="admin_modal_folder_action_manage">Manage Apps</string>
+    <string name="admin_modal_folder_action_rename">Rename Folder</string>
+    <string name="admin_modal_folder_action_delete">Delete Folder</string>
+    <string name="admin_modal_folder_empty_title">This folder is empty</string>
+    <string name="admin_modal_folder_empty_body">Add Lite Apps to group them together here.</string>
+    <string name="admin_modal_folder_add_apps">Add Lite Apps</string>
+    <string name="admin_modal_folder_reorder_cd">Reorder apps in folder</string>
+    <string name="admin_modal_folder_reorder_done_cd">Finish reordering apps in folder</string>
+    <string name="admin_modal_folder_rename_cd">Rename folder</string>
+    <string name="admin_modal_folder_delete_cd">Delete folder</string>
+    <string name="admin_modal_create_folder_title">New Folder</string>
+    <string name="admin_modal_rename_folder_title">Rename Folder</string>
+    <string name="admin_modal_manage_folder_title">Manage %1$s</string>
+    <string name="admin_modal_move_to_folder_title">Move %1$s to Folder</string>
+    <string name="admin_modal_move_to_folder_none">None (Home)</string>
+    <string name="admin_modal_move_to_folder_create_new">Create new folder</string>
+    <string name="admin_modal_folder_name_label">Folder name</string>
+    <string name="admin_modal_folder_select_apps_label">Lite Apps</string>
+    <string name="admin_modal_folder_no_apps_available">No Lite Apps available yet.</string>
+    <string name="admin_modal_delete_folder_title">Delete Folder?</string>
+    <string name="admin_modal_delete_folder_message">Delete empty folder \"%1$s\"?</string>
+    <plurals name="admin_modal_delete_folder_message_assigned">
+        <item quantity="one">Delete folder \"%1$s\"? %2$d Lite App will move back to Home and will not be deleted.</item>
+        <item quantity="other">Delete folder \"%1$s\"? %2$d Lite Apps will move back to Home and will not be deleted.</item>
+    </plurals>
     <string name="admin_modal_delete_app_title">Delete Lite App?</string>
     <string name="admin_modal_delete_app_message">Remove %1$s, its saved bookmarks, endpoints, tag links, and custom icon? This cannot be undone.</string>
     <string name="admin_modal_incognito_edit_title">Incognito Sandbox Selected</string>

@@ -71,7 +71,7 @@ class AdminModalHostCharacterizationTest {
             missingUserScripts = listOf("missing.user.js", "helper.user.js"),
         )
 
-        // 1. AdminHomeModal (7 variants)
+        // 1. AdminHomeModal (14 variants)
         val homeModals: List<AdminHomeModal> = listOf(
             AdminHomeModal.LiteAppActions(homeItem),
             AdminHomeModal.ChangeSandbox("news-1", "News", Sandbox.BLUE),
@@ -80,16 +80,28 @@ class AdminModalHostCharacterizationTest {
             AdminHomeModal.CreateTag(),
             AdminHomeModal.RenameTag(1L, "Old", "New"),
             AdminHomeModal.ConfirmDeleteTag(1L, "News", assignedCount = 2),
+            AdminHomeModal.FolderContents(1L),
+            AdminHomeModal.FolderActions(1L),
+            AdminHomeModal.CreateFolder(),
+            AdminHomeModal.ManageFolderApps(1L, emptySet()),
+            AdminHomeModal.RenameFolder(1L, "Old", "New"),
+            AdminHomeModal.ConfirmDeleteFolder(1L, "Social", memberCount = 2),
+            AdminHomeModal.MoveToFolder("news-1", "News", currentFolderId = null),
         )
-        assertEquals(7, homeModals.size)
+        assertEquals(14, homeModals.size)
         homeModals.forEach { modal ->
             val desc = AdminModalPolicy.describeHomeModal(modal)
-            if (modal is AdminHomeModal.ConfirmDeleteLiteApp || modal is AdminHomeModal.ConfirmDeleteTag) {
+            if (modal is AdminHomeModal.ConfirmDeleteLiteApp ||
+                modal is AdminHomeModal.ConfirmDeleteTag ||
+                modal is AdminHomeModal.ConfirmDeleteFolder
+            ) {
                 assertTrue(desc.destructive)
             }
         }
         assertFalse(AdminModalPolicy.describeHomeModal(AdminHomeModal.ConfirmDeleteTag(1L, "Empty", 0)).usesPluralMessage)
         assertTrue(AdminModalPolicy.describeHomeModal(AdminHomeModal.ConfirmDeleteTag(1L, "Used", 2)).usesPluralMessage)
+        assertFalse(AdminModalPolicy.describeHomeModal(AdminHomeModal.ConfirmDeleteFolder(1L, "Empty", 0)).usesPluralMessage)
+        assertTrue(AdminModalPolicy.describeHomeModal(AdminHomeModal.ConfirmDeleteFolder(1L, "Used", 2)).usesPluralMessage)
 
         // 2. CreateLiteAppModal (3 variants) + LiteAppsLibraryModal (1 variant)
         val createModals: List<CreateLiteAppModal> = listOf(
@@ -246,9 +258,9 @@ class AdminModalHostCharacterizationTest {
         assertTrue(domainRuleUi.showDefaultSandboxUnsupported)
         assertFalse(domainRuleUi.inputsAndSaveEnabled)
 
-        // Total = 46 variants verified
+        // Total = 53 variants verified
         assertEquals(
-            46,
+            53,
             homeModals.size + createModals.size + libraryModals.size + settingsModals.size +
                 uaModals.size + settingsScriptModals.size + libraryScriptModals.size + editorModals.size +
                 backupModals.size + sandboxModals.size,
