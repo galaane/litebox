@@ -2,12 +2,16 @@ package com.galaane.litebox.core.ui.sandbox
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.galaane.litebox.core.model.ColorContrast
 import com.galaane.litebox.core.model.CustomSandboxProfile
@@ -218,4 +223,29 @@ fun SandboxBadge(
             }
         }
     }
+}
+
+/** Compact circular sandbox indicator dot reusing [SandboxBadge] palette resolution for Home folder previews. */
+@Composable
+fun SandboxColorDot(
+    sandboxId: SandboxId,
+    modifier: Modifier = Modifier,
+    customProfile: CustomSandboxProfile? = null,
+    size: Dp = 8.dp,
+) {
+    val presentation = resolveSandboxBadgePresentation(
+        sandboxId = sandboxId,
+        customProfile = customProfile,
+    )
+    val (containerColor, _) = resolveSandboxColors(presentation)
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(color = containerColor, shape = CircleShape)
+            .border(
+                width = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                shape = CircleShape,
+            ),
+    )
 }
