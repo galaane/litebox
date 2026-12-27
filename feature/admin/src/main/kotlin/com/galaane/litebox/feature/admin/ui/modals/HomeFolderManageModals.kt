@@ -1,7 +1,6 @@
 package com.galaane.litebox.feature.admin.ui.modals
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,10 +10,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -202,41 +205,71 @@ private fun FolderAppChecklist(
     ) {
         for (item in allItems) {
             val otherFolderName = item.folderName?.takeIf { item.folderId != currentFolderId }
-            ModalCheckboxRow(
-                title = item.liteApp.name,
+            FolderChecklistRow(
+                item = item,
                 checked = item.liteApp.key in selectedKeys,
-                enabled = true,
-                onCheckedChange = { onToggleApp(item.liteApp.key) },
-                trailingContent = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (otherFolderName != null) {
-                            Text(
-                                text = stringResource(R.string.admin_home_folder_in_label, otherFolderName),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        SandboxBadge(
-                            sandboxId = item.sandboxId,
-                            customProfile = item.customProfile,
-                            customLabel = item.sandboxLabel,
-                            compact = true,
-                        )
-                        LiteAppIconAvatar(
-                            name = item.liteApp.name,
-                            themeColorHex = item.liteApp.themeColorHex,
-                            iconFile = item.iconFile,
-                            size = 28.dp,
-                            iconVersion = item.iconVersion,
-                        )
-                    }
-                },
+                otherFolderName = otherFolderName,
+                onToggle = { onToggleApp(item.liteApp.key) },
             )
+        }
+    }
+}
+
+@Composable
+private fun FolderChecklistRow(
+    item: HomeLiteAppItemUi,
+    checked: Boolean,
+    otherFolderName: String?,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        LiteAppIconAvatar(
+            name = item.liteApp.name,
+            themeColorHex = item.liteApp.themeColorHex,
+            iconFile = item.iconFile,
+            size = 28.dp,
+            iconVersion = item.iconVersion,
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = item.liteApp.name,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SandboxBadge(
+                    sandboxId = item.sandboxId,
+                    customProfile = item.customProfile,
+                    customLabel = item.sandboxLabel,
+                    compact = true,
+                )
+                if (otherFolderName != null) {
+                    Text(
+                        text = stringResource(R.string.admin_home_folder_in_label, otherFolderName),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+            }
         }
     }
 }
@@ -261,23 +294,28 @@ internal fun MoveToFolderModal(
             }
         },
     ) {
-        FolderPickOptionRow(
-            label = stringResource(R.string.admin_modal_move_to_folder_none),
-            subtitle = null,
-            selected = modal.currentFolderId == null,
-            onClick = { onEvent(AdminHomeEvent.ConfirmMoveToFolder(modal.liteAppKey, targetFolderId = null)) },
-        )
-        for (folderItem in folders) {
+        Column(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             FolderPickOptionRow(
-                label = folderItem.folder.name,
-                subtitle = pluralStringResource(
-                    R.plurals.admin_home_folder_app_count,
-                    folderItem.items.size,
-                    folderItem.items.size,
-                ),
-                selected = modal.currentFolderId == folderItem.folder.id,
-                onClick = { onEvent(AdminHomeEvent.ConfirmMoveToFolder(modal.liteAppKey, targetFolderId = folderItem.folder.id)) },
+                label = stringResource(R.string.admin_modal_move_to_folder_none),
+                subtitle = null,
+                selected = modal.currentFolderId == null,
+                onClick = { onEvent(AdminHomeEvent.ConfirmMoveToFolder(modal.liteAppKey, targetFolderId = null)) },
             )
+            for (folderItem in folders) {
+                FolderPickOptionRow(
+                    label = folderItem.folder.name,
+                    subtitle = pluralStringResource(
+                        R.plurals.admin_home_folder_app_count,
+                        folderItem.items.size,
+                        folderItem.items.size,
+                    ),
+                    selected = modal.currentFolderId == folderItem.folder.id,
+                    onClick = { onEvent(AdminHomeEvent.ConfirmMoveToFolder(modal.liteAppKey, targetFolderId = folderItem.folder.id)) },
+                )
+            }
         }
         ModalActionRowCard(
             iconRes = CoreUiR.drawable.ic_litebox_create_folder,
@@ -313,7 +351,7 @@ private fun FolderPickOptionRow(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clip(shape)
-                .clickable(role = Role.RadioButton, onClick = onClick)
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

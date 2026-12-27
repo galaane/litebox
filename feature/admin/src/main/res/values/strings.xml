@@ -44,7 +44,6 @@
     <string name="admin_home_more_actions_cd">More actions for %1$s</string>
     <string name="admin_home_folder_in_label">In %1$s</string>
     <plurals name="admin_home_folder_app_count">
-        <item quantity="zero">0 apps</item>
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>
     </plurals>

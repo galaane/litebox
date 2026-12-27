@@ -386,10 +386,17 @@ UPDATE LiteAppFolder
 SET displayOrder = :displayOrder
 WHERE liteAppKey = :liteAppKey;
 
+getFolderMembershipForLiteApp:
+SELECT liteAppKey, folderId, displayOrder
+FROM LiteAppFolder
+WHERE liteAppKey = :liteAppKey;
+
+getFolderMembersByFolderId:
+SELECT liteAppKey, folderId, displayOrder
+FROM LiteAppFolder
+WHERE folderId = :folderId
+ORDER BY displayOrder ASC, liteAppKey ASC;
+
 removeLiteAppFromFolder:
 DELETE FROM LiteAppFolder
 WHERE liteAppKey = :liteAppKey;
-
-clearFolderMembers:
-DELETE FROM LiteAppFolder
-WHERE folderId = :folderId;

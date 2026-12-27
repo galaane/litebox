@@ -1207,14 +1207,16 @@ class LiteAppRepositoryTest {
         val folderB = repository.createFolderWithMembers("Folder B", displayOrder = 1L, memberKeys = listOf("c"))!!
 
         // Move "a" from Folder A -> Folder B directly.
-        repository.setLiteAppFolder("a", folderB.id)
+        assertTrue(repository.setLiteAppFolder("a", folderB.id))
+        // Re-moving to the same folder is a true no-op.
+        assertTrue(repository.setLiteAppFolder("a", folderB.id))
         val afterMove = repository.getAllFolderMemberships().associateBy { it.liteAppKey }
         assertEquals(folderB.id, afterMove["a"]?.folderId)
         assertEquals(1L, afterMove["a"]?.displayOrder)
         assertEquals(folderA.id, afterMove["b"]?.folderId)
 
         // Replace Folder A members with ["b", "a"] -> "b" retained first, "a" atomically moved back.
-        repository.setFolderMembers(folderA.id, listOf("b", "a"))
+        assertTrue(repository.setFolderMembers(folderA.id, listOf("b", "a")))
         val inA = repository.getAllFolderMemberships().filter { it.folderId == folderA.id }.sortedBy { it.displayOrder }
         val inB = repository.getAllFolderMemberships().filter { it.folderId == folderB.id }
         assertEquals(listOf("b", "a"), inA.map { it.liteAppKey })
@@ -1222,8 +1224,15 @@ class LiteAppRepositoryTest {
         assertEquals(listOf("c"), inB.map { it.liteAppKey })
 
         // Passing null ungroups the app back to Home.
-        repository.setLiteAppFolder("b", null)
+        assertTrue(repository.setLiteAppFolder("b", null))
         assertNull(repository.getAllFolderMemberships().firstOrNull { it.liteAppKey == "b" })
+
+        // Missing folder, missing app, or DEFAULT key return false explicitly.
+        assertFalse(repository.setLiteAppFolder("a", 9999L))
+        assertFalse(repository.setLiteAppFolder("missing", folderA.id))
+        assertFalse(repository.setLiteAppFolder("missing", null))
+        assertFalse(repository.setLiteAppFolder(DEFAULT_LITE_APP_KEY, folderA.id))
+        assertFalse(repository.setFolderMembers(9999L, listOf("a")))
     }
 
     @Test
@@ -1242,7 +1251,8 @@ class LiteAppRepositoryTest {
         assertEquals(0L, repository.getAllFolders().single().displayOrder)
         assertEquals(1L, repository.getByKey("loose")?.displayOrder)
 
-        repository.reorderFolderMembers(folder.id, listOf("m2", "m1"))
+        // Non-members and duplicates are filtered cleanly.
+        repository.reorderFolderMembers(folder.id, listOf("loose", "m2", "m2", "m1"))
         val members = repository.getAllFolderMemberships().sortedBy { it.displayOrder }
         assertEquals(listOf("m2", "m1"), members.map { it.liteAppKey })
         assertEquals(listOf(0L, 1L), members.map { it.displayOrder })

@@ -836,19 +836,41 @@ class AdminHomeViewModel(
         _state.update { it.copy(activeModal = null) }
         enqueuePersistenceWrite {
             runCancellableCatching {
-                val created = liteAppRepository.createFolderWithMembers(
+                liteAppRepository.createFolderWithMembers(
                     name = normalizedName,
                     displayOrder = initialOrder,
                     memberKeys = orderedMemberKeys,
                 )
-                if (created != null) {
-                    reloadLatestSnapshotIntoState()
-                }
-                created
             }.onSuccess { created ->
                 if (created != null) {
+                    val memberOrderByKey = orderedMemberKeys.mapIndexed { idx, key -> key to idx.toLong() }.toMap()
+                    _state.update { state ->
+                        val updatedItems = state.allItems.map { item ->
+                            val memberOrder = memberOrderByKey[item.liteApp.key]
+                            if (memberOrder != null) {
+                                item.copy(
+                                    folderId = created.id,
+                                    folderName = created.name,
+                                    folderDisplayOrder = memberOrder,
+                                )
+                            } else {
+                                item
+                            }
+                        }
+                        val updatedFolders = if (state.folders.any { it.folder.id == created.id }) {
+                            state.folders
+                        } else {
+                            state.folders + HomeFolderItemUi(folder = created, items = emptyList())
+                        }
+                        recomputeDerivedState(
+                            state.copy(allItems = updatedItems, folders = updatedFolders),
+                        )
+                    }
                     emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_CREATED, arg = created.name))
                     emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+                } else {
+                    emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
+                    reloadLatestSnapshotIntoState()
                 }
             }.onFailure {
                 emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
@@ -877,7 +899,7 @@ class AdminHomeViewModel(
             _state.update { it.copy(activeModal = null) }
             return
         }
-        val retainedKeys = folderItem.items
+        val retainedKeys = HomeFolderPolicy.sortFolderMembers(folderItem.items, LiteAppsSortOrder.MANUAL)
             .asSequence()
             .map { it.liteApp.key }
             .filter { it in modal.selectedAppKeys }
@@ -916,9 +938,14 @@ class AdminHomeViewModel(
         enqueuePersistenceWrite {
             runCancellableCatching {
                 liteAppRepository.setFolderMembers(modal.folderId, orderedKeys)
-            }.onSuccess {
-                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_UPDATED, arg = folderItem.folder.name))
-                emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+            }.onSuccess { updated ->
+                if (updated) {
+                    emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_UPDATED, arg = folderItem.folder.name))
+                    emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+                } else {
+                    emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
+                    reloadLatestSnapshotIntoState()
+                }
             }.onFailure {
                 emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
                 reloadLatestSnapshotIntoState()
@@ -985,6 +1012,9 @@ class AdminHomeViewModel(
                 if (renamed) {
                     emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_RENAMED, arg = normalizedName))
                     emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+                } else {
+                    emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
+                    reloadLatestSnapshotIntoState()
                 }
             }.onFailure {
                 emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
@@ -1093,9 +1123,14 @@ class AdminHomeViewModel(
         enqueuePersistenceWrite {
             runCancellableCatching {
                 liteAppRepository.setLiteAppFolder(liteAppKey, targetFolderId)
-            }.onSuccess {
-                emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.LITE_APP_FOLDER_UPDATED, arg = item.liteApp.name))
-                emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+            }.onSuccess { updated ->
+                if (updated) {
+                    emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.LITE_APP_FOLDER_UPDATED, arg = item.liteApp.name))
+                    emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
+                } else {
+                    emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
+                    reloadLatestSnapshotIntoState()
+                }
             }.onFailure {
                 emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED))
                 reloadLatestSnapshotIntoState()
@@ -1202,23 +1237,11 @@ class AdminHomeViewModel(
             val validSelectedTagId = current.selectedTagId?.takeIf { selectedId ->
                 updatedTags.any { it.tag.id == selectedId }
             }
-            val updatedFolders = HomeFolderPolicy.buildFolderItems(
-                folders = current.folders.map { it.folder },
-                items = updatedItems,
-                sortOrder = current.sortOrder,
-            )
             recomputeDerivedState(
                 current.copy(
                     allItems = updatedItems,
                     tags = updatedTags,
                     selectedTagId = validSelectedTagId,
-                    activeModal = AdminHomeModalReconciler.reconcile(
-                        modal = current.activeModal,
-                        items = updatedItems,
-                        tags = updatedTags,
-                        folders = updatedFolders,
-                        sortOrder = current.sortOrder,
-                    ),
                 ),
             )
         }

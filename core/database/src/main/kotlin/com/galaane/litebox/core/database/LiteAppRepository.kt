@@ -510,7 +510,7 @@ class LiteAppRepository(
             ?: return@withContext null
         database.transactionWithResult {
             val existingFolders = liteAppQueries.getAllFolders().executeAsList()
-            if (existingFolders.any { it.name.equals(validName, ignoreCase = true) }) {
+            if (existingFolders.any { it.name.trim().equals(validName, ignoreCase = true) }) {
                 return@transactionWithResult null
             }
             liteAppQueries.insertFolder(name = validName, displayOrder = displayOrder)
@@ -543,7 +543,7 @@ class LiteAppRepository(
         database.transactionWithResult {
             val existingFolders = liteAppQueries.getAllFolders().executeAsList()
             if (existingFolders.none { it._id == folderId }) return@transactionWithResult false
-            if (existingFolders.any { it._id != folderId && it.name.equals(validName, ignoreCase = true) }) {
+            if (existingFolders.any { it._id != folderId && it.name.trim().equals(validName, ignoreCase = true) }) {
                 return@transactionWithResult false
             }
             liteAppQueries.updateFolderName(name = validName, id = folderId)
@@ -558,59 +558,65 @@ class LiteAppRepository(
         }
     }
 
-    /** Moves [liteAppKey] into [folderId], or ungroups it back to Home when [folderId] is `null`. */
-    suspend fun setLiteAppFolder(liteAppKey: String, folderId: Long?) {
-        if (liteAppKey == DEFAULT_LITE_APP_KEY) return
-        withContext(ioDispatcher) {
+    /**
+     * Moves [liteAppKey] into [folderId], or ungroups it back to Home when [folderId] is `null`.
+     * Returns `false` if [liteAppKey] is `DEFAULT`, absent, or if a non-null [folderId] does not exist.
+     */
+    suspend fun setLiteAppFolder(liteAppKey: String, folderId: Long?): Boolean = withContext(ioDispatcher) {
+        if (liteAppKey == DEFAULT_LITE_APP_KEY) return@withContext false
+        database.transactionWithResult {
+            if (liteAppQueries.findLiteAppByKey(liteAppKey).executeAsOneOrNull() == null) {
+                return@transactionWithResult false
+            }
             if (folderId == null) {
                 liteAppQueries.removeLiteAppFromFolder(liteAppKey)
-                return@withContext
+                return@transactionWithResult true
             }
-            database.transaction {
-                if (liteAppQueries.findFolderById(folderId).executeAsOneOrNull() == null) return@transaction
-                if (liteAppQueries.findLiteAppByKey(liteAppKey).executeAsOneOrNull() == null) return@transaction
-                val current = liteAppQueries.getAllLiteAppFolders().executeAsList()
-                    .firstOrNull { it.liteAppKey == liteAppKey }
-                if (current?.folderId == folderId) return@transaction
-                val nextOrder = liteAppQueries.getMaxFolderMemberOrder(folderId).executeAsOne() + 1L
-                liteAppQueries.upsertLiteAppFolder(
-                    liteAppKey = liteAppKey,
-                    folderId = folderId,
-                    displayOrder = nextOrder,
-                )
+            if (liteAppQueries.findFolderById(folderId).executeAsOneOrNull() == null) {
+                return@transactionWithResult false
             }
+            val current = liteAppQueries.getFolderMembershipForLiteApp(liteAppKey).executeAsOneOrNull()
+            if (current?.folderId == folderId) return@transactionWithResult true
+            val nextOrder = liteAppQueries.getMaxFolderMemberOrder(folderId).executeAsOne() + 1L
+            liteAppQueries.upsertLiteAppFolder(
+                liteAppKey = liteAppKey,
+                folderId = folderId,
+                displayOrder = nextOrder,
+            )
+            true
         }
     }
 
     /**
      * Atomically replaces the membership of [folderId] with [orderedMemberKeys], preserving
      * relative order for retained members and moving apps out of any previous folder.
+     * Returns `false` if [folderId] does not exist.
      */
-    suspend fun setFolderMembers(folderId: Long, orderedMemberKeys: List<String>) {
-        withContext(ioDispatcher) {
-            database.transaction {
-                if (liteAppQueries.findFolderById(folderId).executeAsOneOrNull() == null) return@transaction
-                val validExistingKeys = liteAppQueries.getAllLiteApps().executeAsList()
-                    .map { it.key }
-                    .toSet()
-                val desiredSet = orderedMemberKeys.asSequence()
-                    .filter { it != DEFAULT_LITE_APP_KEY && it in validExistingKeys }
-                    .toCollection(linkedSetOf())
-                val currentInFolder = liteAppQueries.getAllLiteAppFolders().executeAsList()
-                    .filter { it.folderId == folderId }
-                for (existing in currentInFolder) {
-                    if (existing.liteAppKey !in desiredSet) {
-                        liteAppQueries.removeLiteAppFromFolder(existing.liteAppKey)
-                    }
-                }
-                desiredSet.forEachIndexed { index, key ->
-                    liteAppQueries.upsertLiteAppFolder(
-                        liteAppKey = key,
-                        folderId = folderId,
-                        displayOrder = index.toLong(),
-                    )
+    suspend fun setFolderMembers(folderId: Long, orderedMemberKeys: List<String>): Boolean = withContext(ioDispatcher) {
+        database.transactionWithResult {
+            if (liteAppQueries.findFolderById(folderId).executeAsOneOrNull() == null) {
+                return@transactionWithResult false
+            }
+            val validExistingKeys = liteAppQueries.getAllLiteApps().executeAsList()
+                .map { it.key }
+                .toSet()
+            val desiredSet = orderedMemberKeys.asSequence()
+                .filter { it != DEFAULT_LITE_APP_KEY && it in validExistingKeys }
+                .toCollection(linkedSetOf())
+            val currentInFolder = liteAppQueries.getFolderMembersByFolderId(folderId).executeAsList()
+            for (existing in currentInFolder) {
+                if (existing.liteAppKey !in desiredSet) {
+                    liteAppQueries.removeLiteAppFromFolder(existing.liteAppKey)
                 }
             }
+            desiredSet.forEachIndexed { index, key ->
+                liteAppQueries.upsertLiteAppFolder(
+                    liteAppKey = key,
+                    folderId = folderId,
+                    displayOrder = index.toLong(),
+                )
+            }
+            true
         }
     }
 
@@ -619,9 +625,8 @@ class LiteAppRepository(
         withContext(ioDispatcher) {
             if (orderedMemberKeys.isEmpty()) return@withContext
             database.transaction {
-                val membersOfFolder = liteAppQueries.getAllLiteAppFolders().executeAsList()
+                val membersOfFolder = liteAppQueries.getFolderMembersByFolderId(folderId).executeAsList()
                     .asSequence()
-                    .filter { it.folderId == folderId }
                     .map { it.liteAppKey }
                     .toSet()
                 orderedMemberKeys.asSequence()
