@@ -100,6 +100,8 @@ import com.galaane.litebox.core.ui.theme.liteBoxColors
 import com.galaane.litebox.feature.admin.R
 import com.galaane.litebox.feature.admin.home.AdminHomeEvent
 import com.galaane.litebox.feature.admin.home.AdminHomeUiState
+import com.galaane.litebox.feature.admin.home.HomeEntryKey
+import com.galaane.litebox.feature.admin.home.HomeEntryUi
 import com.galaane.litebox.feature.admin.home.HomeLiteAppItemUi
 import com.galaane.litebox.core.ui.R as CoreUiR
 
@@ -145,6 +147,15 @@ fun HomeScreen(
                     LiteBoxBrandMark(size = 28.dp)
                 },
                 actions = {
+                    IconButton(
+                        onClick = { onEvent(AdminHomeEvent.OpenCreateFolder()) },
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(CoreUiR.drawable.ic_litebox_create_folder),
+                            contentDescription = stringResource(R.string.admin_home_create_folder_cd),
+                        )
+                    }
                     IconButton(
                         onClick = onOpenLibrary,
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
@@ -198,10 +209,11 @@ fun HomeScreen(
                 )
 
                 val bottomClearing = if (state.activeBrowserTaskCount > 0) 96.dp else 88.dp
+                val isFiltered = state.searchQuery.isNotBlank() || state.selectedTagId != null
                 val bodyMode = when {
-                    state.isLoading && state.allItems.isEmpty() -> HomeBodyMode.LOADING
-                    !state.isLoading && state.allItems.isEmpty() -> HomeBodyMode.EMPTY
-                    !state.isLoading && state.visibleItems.isEmpty() -> HomeBodyMode.FILTERED_EMPTY
+                    state.isLoading && state.allItems.isEmpty() && state.folders.isEmpty() -> HomeBodyMode.LOADING
+                    !state.isLoading && state.allItems.isEmpty() && state.folders.isEmpty() -> HomeBodyMode.EMPTY
+                    !state.isLoading && state.visibleEntries.isEmpty() -> HomeBodyMode.FILTERED_EMPTY
                     state.viewMode == LiteAppsViewMode.GRID -> HomeBodyMode.GRID
                     else -> HomeBodyMode.LIST
                 }
@@ -300,19 +312,33 @@ fun HomeScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 itemsIndexed(
-                                    items = state.visibleItems,
-                                    key = { _, item -> item.liteApp.key },
-                                ) { index, item ->
-                                    HomeGridLiteAppCard(
-                                        item = item,
-                                        isReorderMode = state.isReorderMode,
-                                        isAtFirst = index == 0,
-                                        isAtLast = index == state.visibleItems.lastIndex,
-                                        onEvent = onEvent,
-                                        modifier = Modifier.animateItem(
-                                            placementSpec = LiteBoxMotion.GentleSpring,
-                                        ),
+                                    items = state.visibleEntries,
+                                    key = { _, entry -> entry.entryKey.stableKey },
+                                ) { index, entry ->
+                                    val itemModifier = Modifier.animateItem(
+                                        placementSpec = LiteBoxMotion.GentleSpring,
                                     )
+                                    val isAtFirst = index == 0
+                                    val isAtLast = index == state.visibleEntries.lastIndex
+                                    when (entry) {
+                                        is HomeEntryUi.Folder -> HomeGridFolderCard(
+                                            folderItem = entry.folderItem,
+                                            isReorderMode = state.isReorderMode,
+                                            isAtFirst = isAtFirst,
+                                            isAtLast = isAtLast,
+                                            onEvent = onEvent,
+                                            modifier = itemModifier,
+                                        )
+                                        is HomeEntryUi.LiteApp -> HomeGridLiteAppCard(
+                                            item = entry.item,
+                                            isReorderMode = state.isReorderMode,
+                                            isAtFirst = isAtFirst,
+                                            isAtLast = isAtLast,
+                                            showFolderBadge = isFiltered,
+                                            onEvent = onEvent,
+                                            modifier = itemModifier,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -329,19 +355,33 @@ fun HomeScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 itemsIndexed(
-                                    items = state.visibleItems,
-                                    key = { _, item -> item.liteApp.key },
-                                ) { index, item ->
-                                    HomeListLiteAppCard(
-                                        item = item,
-                                        isReorderMode = state.isReorderMode,
-                                        isAtFirst = index == 0,
-                                        isAtLast = index == state.visibleItems.lastIndex,
-                                        onEvent = onEvent,
-                                        modifier = Modifier.animateItem(
-                                            placementSpec = LiteBoxMotion.GentleSpring,
-                                        ),
+                                    items = state.visibleEntries,
+                                    key = { _, entry -> entry.entryKey.stableKey },
+                                ) { index, entry ->
+                                    val itemModifier = Modifier.animateItem(
+                                        placementSpec = LiteBoxMotion.GentleSpring,
                                     )
+                                    val isAtFirst = index == 0
+                                    val isAtLast = index == state.visibleEntries.lastIndex
+                                    when (entry) {
+                                        is HomeEntryUi.Folder -> HomeListFolderCard(
+                                            folderItem = entry.folderItem,
+                                            isReorderMode = state.isReorderMode,
+                                            isAtFirst = isAtFirst,
+                                            isAtLast = isAtLast,
+                                            onEvent = onEvent,
+                                            modifier = itemModifier,
+                                        )
+                                        is HomeEntryUi.LiteApp -> HomeListLiteAppCard(
+                                            item = entry.item,
+                                            isReorderMode = state.isReorderMode,
+                                            isAtFirst = isAtFirst,
+                                            isAtLast = isAtLast,
+                                            showFolderBadge = isFiltered,
+                                            onEvent = onEvent,
+                                            modifier = itemModifier,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -764,6 +804,7 @@ private fun HomeGridLiteAppCard(
     isAtLast: Boolean,
     onEvent: (AdminHomeEvent) -> Unit,
     modifier: Modifier = Modifier,
+    showFolderBadge: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val moreActionsCd = stringResource(R.string.admin_home_more_actions_cd, item.liteApp.name)
@@ -834,6 +875,9 @@ private fun HomeGridLiteAppCard(
                     customLabel = item.sandboxLabel,
                     compact = true,
                 )
+                if (showFolderBadge && item.folderName != null) {
+                    HomeLiteAppFolderBadge(folderName = item.folderName)
+                }
             }
 
             AnimatedVisibility(
@@ -861,8 +905,8 @@ private fun HomeGridLiteAppCard(
                         itemLabel = item.liteApp.name,
                         isAtFirst = isAtFirst,
                         isAtLast = isAtLast,
-                        onMoveUp = { onEvent(AdminHomeEvent.MoveLiteApp(item.liteApp.key, moveUp = true)) },
-                        onMoveDown = { onEvent(AdminHomeEvent.MoveLiteApp(item.liteApp.key, moveUp = false)) },
+                        onMoveUp = { onEvent(AdminHomeEvent.MoveHomeEntry(HomeEntryKey.LiteApp(item.liteApp.key), moveUp = true)) },
+                        onMoveDown = { onEvent(AdminHomeEvent.MoveHomeEntry(HomeEntryKey.LiteApp(item.liteApp.key), moveUp = false)) },
                     )
                 }
             }
@@ -879,6 +923,7 @@ private fun HomeListLiteAppCard(
     isAtLast: Boolean,
     onEvent: (AdminHomeEvent) -> Unit,
     modifier: Modifier = Modifier,
+    showFolderBadge: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val moreActionsCd = stringResource(R.string.admin_home_more_actions_cd, item.liteApp.name)
@@ -936,6 +981,9 @@ private fun HomeListLiteAppCard(
                         customLabel = item.sandboxLabel,
                         compact = true,
                     )
+                    if (showFolderBadge && item.folderName != null) {
+                        HomeLiteAppFolderBadge(folderName = item.folderName)
+                    }
                 }
             }
 
@@ -944,8 +992,8 @@ private fun HomeListLiteAppCard(
                     itemLabel = item.liteApp.name,
                     isAtFirst = isAtFirst,
                     isAtLast = isAtLast,
-                    onMoveUp = { onEvent(AdminHomeEvent.MoveLiteApp(item.liteApp.key, moveUp = true)) },
-                    onMoveDown = { onEvent(AdminHomeEvent.MoveLiteApp(item.liteApp.key, moveUp = false)) },
+                    onMoveUp = { onEvent(AdminHomeEvent.MoveHomeEntry(HomeEntryKey.LiteApp(item.liteApp.key), moveUp = true)) },
+                    onMoveDown = { onEvent(AdminHomeEvent.MoveHomeEntry(HomeEntryKey.LiteApp(item.liteApp.key), moveUp = false)) },
                     modifier = Modifier.padding(end = 4.dp),
                 )
             } else {
