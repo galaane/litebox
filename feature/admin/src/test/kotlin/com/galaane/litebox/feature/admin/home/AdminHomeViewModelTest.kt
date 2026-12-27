@@ -1335,6 +1335,33 @@ class AdminHomeViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun submitCreateFolder_followedByImmediateMove_keepsUiStateInSyncWithDb() = runTest(testDispatcher) {
+        liteAppRepository.upsertLiteApp(LiteApp(key = "ig-1", name = "IG 1", startUrl = "https://ig.example/1", displayOrder = 0L))
+        val social = liteAppRepository.createFolderWithMembers("Social", 0L, emptyList())!!
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        vm.onEvent(AdminHomeEvent.OpenCreateFolder(preselectedAppKeys = setOf("ig-1")))
+        vm.onEvent(AdminHomeEvent.UpdateFolderDraftName("Work"))
+        vm.onEvent(AdminHomeEvent.SubmitCreateFolder)
+        // Immediately move ig-1 to Social before SubmitCreateFolder's queued IO write finishes.
+        vm.onEvent(AdminHomeEvent.RequestMoveToFolder("ig-1"))
+        vm.onEvent(AdminHomeEvent.ConfirmMoveToFolder("ig-1", targetFolderId = social.id))
+        advanceUntilIdle()
+
+        val dbFoldersByName = liteAppRepository.getAllFolders().associateBy { it.name }
+        val workId = dbFoldersByName.getValue("Work").id
+        val dbMembership = liteAppRepository.getAllFolderMemberships().single { it.liteAppKey == "ig-1" }
+        assertEquals(social.id, dbMembership.folderId)
+
+        val stateSocial = vm.state.value.folders.single { it.folder.id == social.id }
+        val stateWork = vm.state.value.folders.single { it.folder.id == workId }
+        assertEquals(listOf("ig-1"), stateSocial.items.map { it.liteApp.key })
+        assertTrue(stateWork.items.isEmpty())
+        assertEquals(social.id, vm.state.value.allItems.single { it.liteApp.key == "ig-1" }.folderId)
+    }
+
     private fun createViewModel(): AdminHomeViewModel = AdminHomeViewModel(
         liteAppRepository = liteAppRepository,
         prefsRepository = prefsRepository,

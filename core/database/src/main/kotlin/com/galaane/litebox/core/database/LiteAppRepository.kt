@@ -515,9 +515,13 @@ class LiteAppRepository(
             }
             liteAppQueries.insertFolder(name = validName, displayOrder = displayOrder)
             val folderId = liteAppQueries.lastInsertRowId().executeAsOne()
-            val validExistingKeys = liteAppQueries.getAllLiteApps().executeAsList()
-                .map { it.key }
-                .toSet()
+            val validExistingKeys = if (memberKeys.isEmpty()) {
+                emptySet()
+            } else {
+                liteAppQueries.liteAppsForHome().executeAsList()
+                    .map { it.key }
+                    .toSet()
+            }
             memberKeys.asSequence()
                 .filter { it != DEFAULT_LITE_APP_KEY && it in validExistingKeys }
                 .distinct()
@@ -597,9 +601,13 @@ class LiteAppRepository(
             if (liteAppQueries.findFolderById(folderId).executeAsOneOrNull() == null) {
                 return@transactionWithResult false
             }
-            val validExistingKeys = liteAppQueries.getAllLiteApps().executeAsList()
-                .map { it.key }
-                .toSet()
+            val validExistingKeys = if (orderedMemberKeys.isEmpty()) {
+                emptySet()
+            } else {
+                liteAppQueries.liteAppsForHome().executeAsList()
+                    .map { it.key }
+                    .toSet()
+            }
             val desiredSet = orderedMemberKeys.asSequence()
                 .filter { it != DEFAULT_LITE_APP_KEY && it in validExistingKeys }
                 .toCollection(linkedSetOf())

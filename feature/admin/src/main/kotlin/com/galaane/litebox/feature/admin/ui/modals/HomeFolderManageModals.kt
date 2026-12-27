@@ -380,7 +380,7 @@ private fun FolderPickOptionRow(
             if (selected) {
                 Icon(
                     painter = painterResource(CoreUiR.drawable.ic_litebox_check),
-                    contentDescription = stringResource(CoreUiR.string.litebox_selected),
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),
                 )

@@ -832,7 +832,7 @@ class AdminHomeViewModel(
             .map { it.liteApp.key }
             .toList()
 
-        mutationCounter.incrementAndGet()
+        val createSeq = mutationCounter.incrementAndGet()
         _state.update { it.copy(activeModal = null) }
         enqueuePersistenceWrite {
             runCancellableCatching {
@@ -843,28 +843,48 @@ class AdminHomeViewModel(
                 )
             }.onSuccess { created ->
                 if (created != null) {
-                    val memberOrderByKey = orderedMemberKeys.mapIndexed { idx, key -> key to idx.toLong() }.toMap()
-                    _state.update { state ->
-                        val updatedItems = state.allItems.map { item ->
-                            val memberOrder = memberOrderByKey[item.liteApp.key]
-                            if (memberOrder != null) {
-                                item.copy(
-                                    folderId = created.id,
-                                    folderName = created.name,
-                                    folderDisplayOrder = memberOrder,
-                                )
+                    val shouldDefer = persistenceQueue.withLock {
+                        if (mutationCounter.get() != createSeq || persistenceQueue.hasQueuedLocked()) {
+                            pendingSnapshotReload = true
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (!shouldDefer) {
+                        val memberOrderByKey = orderedMemberKeys.mapIndexed { idx, key -> key to idx.toLong() }.toMap()
+                        var appliedDirectly = false
+                        _state.update { state ->
+                            if (mutationCounter.get() != createSeq) {
+                                return@update state
+                            }
+                            appliedDirectly = true
+                            val updatedItems = state.allItems.map { item ->
+                                val memberOrder = memberOrderByKey[item.liteApp.key]
+                                if (memberOrder != null) {
+                                    item.copy(
+                                        folderId = created.id,
+                                        folderName = created.name,
+                                        folderDisplayOrder = memberOrder,
+                                    )
+                                } else {
+                                    item
+                                }
+                            }
+                            val updatedFolders = if (state.folders.any { it.folder.id == created.id }) {
+                                state.folders
                             } else {
-                                item
+                                state.folders + HomeFolderItemUi(folder = created, items = emptyList())
+                            }
+                            recomputeDerivedState(
+                                state.copy(allItems = updatedItems, folders = updatedFolders),
+                            )
+                        }
+                        if (!appliedDirectly) {
+                            persistenceQueue.withLock {
+                                pendingSnapshotReload = true
                             }
                         }
-                        val updatedFolders = if (state.folders.any { it.folder.id == created.id }) {
-                            state.folders
-                        } else {
-                            state.folders + HomeFolderItemUi(folder = created, items = emptyList())
-                        }
-                        recomputeDerivedState(
-                            state.copy(allItems = updatedItems, folders = updatedFolders),
-                        )
                     }
                     emitEffect(AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_CREATED, arg = created.name))
                     emitEffect(AdminHomeEffect.NotifyOtherViewModelsChanged)
