@@ -4,7 +4,9 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.db.SqlDriver
 import com.galaane.litebox.core.database.litebox.Endpoint as DbEndpoint
+import com.galaane.litebox.core.database.litebox.Folder as DbFolder
 import com.galaane.litebox.core.database.litebox.LiteApp as DbLiteApp
+import com.galaane.litebox.core.database.litebox.LiteAppFolder as DbLiteAppFolder
 import com.galaane.litebox.core.database.litebox.LiteAppSubset
 import com.galaane.litebox.core.database.litebox.LiteBoxDatabase
 import com.galaane.litebox.core.database.litebox.SandboxMetadata as DbSandboxMetadata
@@ -15,7 +17,9 @@ import com.galaane.litebox.core.model.DEFAULT_LITE_APP_KEY
 import com.galaane.litebox.core.model.DomainUserAgentRuleValidator
 import com.galaane.litebox.core.model.Endpoint
 import com.galaane.litebox.core.model.EndpointRole
+import com.galaane.litebox.core.model.Folder
 import com.galaane.litebox.core.model.LiteApp
+import com.galaane.litebox.core.model.LiteAppFolderMembership
 import com.galaane.litebox.core.model.LiteAppSummary
 import com.galaane.litebox.core.model.LiteAppValidators
 import com.galaane.litebox.core.model.PendingUrlAction
@@ -35,7 +39,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-/** Portable export snapshot of a persisted Lite-App and its attached endpoints, tags, and UserScripts. */
+/** Root Home entry identity used when atomically reordering mixed Lite-Apps and folders. */
+sealed interface HomeOrderEntry {
+    /** A loose Lite-App entry identified by storage [key]. */
+    data class LiteApp(val key: String) : HomeOrderEntry
+
+    /** A Home folder entry identified by database [folderId]. */
+    data class Folder(val folderId: Long) : HomeOrderEntry
+}
+
+/** Portable export snapshot of a persisted Lite-App and its attached endpoints, tags, folder, and UserScripts. */
 data class LiteAppExportBundle(
     val liteApp: LiteApp,
     val endpoints: List<Endpoint>,
@@ -45,6 +58,7 @@ data class LiteAppExportBundle(
     val customSandboxProfile: CustomSandboxProfile? = null,
     val sandboxPolicy: SandboxPolicy? = null,
     val sandboxDomainRules: List<SandboxDomainRule> = emptyList(),
+    val folderName: String? = null,
 )
 
 /** Import/restore snapshot used to create or overwrite a persisted Lite-App and its attached child rows. */
@@ -57,6 +71,7 @@ data class LiteAppRestoreBundle(
     val customSandboxProfile: CustomSandboxProfile? = null,
     val sandboxPolicy: SandboxPolicy? = null,
     val sandboxDomainRules: List<SandboxDomainRule> = emptyList(),
+    val folderName: String? = null,
 )
 
 /** Sole repository owning `LiteApp`, `Endpoint`, `Tag`, `UserScript`, `PendingUrl`, and `SandboxMetadata` persistence in `litebox.db`. */
@@ -470,6 +485,175 @@ class LiteAppRepository(
         }
     }
 
+    /** Returns all Home folders ordered by `displayOrder` and `name`. */
+    suspend fun getAllFolders(): List<Folder> = withContext(ioDispatcher) {
+        liteAppQueries.getAllFolders().executeAsList().map { it.toDomain() }
+    }
+
+    /** Returns all non-`DEFAULT` Lite-App folder membership rows. */
+    suspend fun getAllFolderMemberships(): List<LiteAppFolderMembership> = withContext(ioDispatcher) {
+        liteAppQueries.getAllLiteAppFolders().executeAsList().map { it.toDomain() }
+    }
+
+    /**
+     * Atomically creates a folder named [name] at [displayOrder] and assigns any existing
+     * non-`DEFAULT` Lite-Apps in [memberKeys]. Returns `null` if [name] is invalid or duplicates
+     * an existing folder case-insensitively.
+     */
+    suspend fun createFolderWithMembers(
+        name: String,
+        displayOrder: Long,
+        memberKeys: List<String> = emptyList(),
+    ): Folder? = withContext(ioDispatcher) {
+        val validName = (LiteAppValidators.validateFolderName(name) as? LiteAppValidators.FolderValidationResult.Valid)
+            ?.normalized
+            ?: return@withContext null
+        database.transactionWithResult {
+            val existingFolders = liteAppQueries.getAllFolders().executeAsList()
+            if (existingFolders.any { it.name.equals(validName, ignoreCase = true) }) {
+                return@transactionWithResult null
+            }
+            liteAppQueries.insertFolder(name = validName, displayOrder = displayOrder)
+            val folderId = liteAppQueries.lastInsertRowId().executeAsOne()
+            val validExistingKeys = liteAppQueries.getAllLiteApps().executeAsList()
+                .map { it.key }
+                .toSet()
+            memberKeys.asSequence()
+                .filter { it != DEFAULT_LITE_APP_KEY && it in validExistingKeys }
+                .distinct()
+                .forEachIndexed { index, key ->
+                    liteAppQueries.upsertLiteAppFolder(
+                        liteAppKey = key,
+                        folderId = folderId,
+                        displayOrder = index.toLong(),
+                    )
+                }
+            Folder(id = folderId, name = validName, displayOrder = displayOrder)
+        }
+    }
+
+    /**
+     * Renames folder [folderId] to [newName]. Returns `false` if invalid, absent, or if another
+     * folder already uses that name case-insensitively.
+     */
+    suspend fun renameFolder(folderId: Long, newName: String): Boolean = withContext(ioDispatcher) {
+        val validName = (LiteAppValidators.validateFolderName(newName) as? LiteAppValidators.FolderValidationResult.Valid)
+            ?.normalized
+            ?: return@withContext false
+        database.transactionWithResult {
+            val existingFolders = liteAppQueries.getAllFolders().executeAsList()
+            if (existingFolders.none { it._id == folderId }) return@transactionWithResult false
+            if (existingFolders.any { it._id != folderId && it.name.equals(validName, ignoreCase = true) }) {
+                return@transactionWithResult false
+            }
+            liteAppQueries.updateFolderName(name = validName, id = folderId)
+            true
+        }
+    }
+
+    /** Deletes folder [folderId], cascading only `LiteAppFolder` rows so member Lite-Apps return to Home. */
+    suspend fun deleteFolder(folderId: Long) {
+        withContext(ioDispatcher) {
+            liteAppQueries.deleteFolderById(folderId)
+        }
+    }
+
+    /** Moves [liteAppKey] into [folderId], or ungroups it back to Home when [folderId] is `null`. */
+    suspend fun setLiteAppFolder(liteAppKey: String, folderId: Long?) {
+        if (liteAppKey == DEFAULT_LITE_APP_KEY) return
+        withContext(ioDispatcher) {
+            if (folderId == null) {
+                liteAppQueries.removeLiteAppFromFolder(liteAppKey)
+                return@withContext
+            }
+            database.transaction {
+                if (liteAppQueries.findFolderById(folderId).executeAsOneOrNull() == null) return@transaction
+                if (liteAppQueries.findLiteAppByKey(liteAppKey).executeAsOneOrNull() == null) return@transaction
+                val current = liteAppQueries.getAllLiteAppFolders().executeAsList()
+                    .firstOrNull { it.liteAppKey == liteAppKey }
+                if (current?.folderId == folderId) return@transaction
+                val nextOrder = liteAppQueries.getMaxFolderMemberOrder(folderId).executeAsOne() + 1L
+                liteAppQueries.upsertLiteAppFolder(
+                    liteAppKey = liteAppKey,
+                    folderId = folderId,
+                    displayOrder = nextOrder,
+                )
+            }
+        }
+    }
+
+    /**
+     * Atomically replaces the membership of [folderId] with [orderedMemberKeys], preserving
+     * relative order for retained members and moving apps out of any previous folder.
+     */
+    suspend fun setFolderMembers(folderId: Long, orderedMemberKeys: List<String>) {
+        withContext(ioDispatcher) {
+            database.transaction {
+                if (liteAppQueries.findFolderById(folderId).executeAsOneOrNull() == null) return@transaction
+                val validExistingKeys = liteAppQueries.getAllLiteApps().executeAsList()
+                    .map { it.key }
+                    .toSet()
+                val desiredSet = orderedMemberKeys.asSequence()
+                    .filter { it != DEFAULT_LITE_APP_KEY && it in validExistingKeys }
+                    .toCollection(linkedSetOf())
+                val currentInFolder = liteAppQueries.getAllLiteAppFolders().executeAsList()
+                    .filter { it.folderId == folderId }
+                for (existing in currentInFolder) {
+                    if (existing.liteAppKey !in desiredSet) {
+                        liteAppQueries.removeLiteAppFromFolder(existing.liteAppKey)
+                    }
+                }
+                desiredSet.forEachIndexed { index, key ->
+                    liteAppQueries.upsertLiteAppFolder(
+                        liteAppKey = key,
+                        folderId = folderId,
+                        displayOrder = index.toLong(),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Persists contiguous `0..M-1` display order for members belonging to [folderId] inside one transaction. */
+    suspend fun reorderFolderMembers(folderId: Long, orderedMemberKeys: List<String>) {
+        withContext(ioDispatcher) {
+            if (orderedMemberKeys.isEmpty()) return@withContext
+            database.transaction {
+                val membersOfFolder = liteAppQueries.getAllLiteAppFolders().executeAsList()
+                    .asSequence()
+                    .filter { it.folderId == folderId }
+                    .map { it.liteAppKey }
+                    .toSet()
+                orderedMemberKeys.asSequence()
+                    .filter { it in membersOfFolder }
+                    .distinct()
+                    .forEachIndexed { index, key ->
+                        liteAppQueries.updateLiteAppFolderOrder(
+                            displayOrder = index.toLong(),
+                            liteAppKey = key,
+                        )
+                    }
+            }
+        }
+    }
+
+    /** Persists contiguous `0..N-1` root Home display order across mixed folders and loose Lite-Apps. */
+    suspend fun reorderHomeEntries(orderedEntries: List<HomeOrderEntry>) {
+        withContext(ioDispatcher) {
+            if (orderedEntries.isEmpty()) return@withContext
+            database.transaction {
+                orderedEntries.forEachIndexed { index, entry ->
+                    when (entry) {
+                        is HomeOrderEntry.LiteApp ->
+                            liteAppQueries.updateDisplayOrder(displayOrder = index.toLong(), key = entry.key)
+                        is HomeOrderEntry.Folder ->
+                            liteAppQueries.updateFolderDisplayOrder(displayOrder = index.toLong(), id = entry.folderId)
+                    }
+                }
+            }
+        }
+    }
+
     /** Returns all UserScript references attached to [liteAppKey]. */
     suspend fun getUserScriptsForLiteApp(liteAppKey: String): List<UserScriptRef> = withContext(ioDispatcher) {
         liteAppQueries.getUserScriptsForLiteApp(liteAppKey).executeAsList()
@@ -550,6 +734,9 @@ class LiteAppRepository(
                 .filter { it.enabled != 0L }
                 .mapNotNull { it.toDomainOrNull() }
                 .groupBy { it.sandboxId.storageKey }
+            val folderNameByKey = liteAppQueries.getAllFolderNamesForNonDefaultLiteApps()
+                .executeAsList()
+                .associate { it.liteAppKey to it.name }
 
             apps.map { app ->
                 val sandbox = Sandbox.fromProcessSuffix(app.sandbox.orEmpty())
@@ -582,6 +769,7 @@ class LiteAppRepository(
                     customSandboxProfile = customSandboxProfile,
                     sandboxPolicy = sandboxPolicy,
                     sandboxDomainRules = sandboxDomainRules,
+                    folderName = folderNameByKey[app.key],
                 )
             }
         }
@@ -649,6 +837,7 @@ class LiteAppRepository(
                 }
 
                 attachRestoredTagsLocked(liteAppKey = key, rawTagNames = bundle.tagNames)
+                attachRestoredFolderLocked(liteAppKey = key, rawFolderName = bundle.folderName)
 
                 for (scriptRef in bundle.userScripts) {
                     if (scriptRef.fileName.isNotBlank()) {
@@ -882,6 +1071,7 @@ class LiteAppRepository(
             customSandboxProfile = customSandboxProfile,
             sandboxPolicy = sandboxPolicy,
             sandboxDomainRules = sandboxDomainRules,
+            folderName = liteAppQueries.getFolderNameForLiteApp(app.key).executeAsOneOrNull(),
         )
     }
 
@@ -892,6 +1082,34 @@ class LiteAppRepository(
         liteAppQueries.deleteEndpointsForLiteApp(liteAppKey)
         liteAppQueries.deleteTagsForLiteApp(liteAppKey)
         liteAppQueries.deleteUserScriptsForLiteApp(liteAppKey)
+        liteAppQueries.removeLiteAppFromFolder(liteAppKey)
+    }
+
+    private fun attachRestoredFolderLocked(
+        liteAppKey: String,
+        rawFolderName: String?,
+    ) {
+        val validName = rawFolderName
+            ?.let { (LiteAppValidators.validateFolderName(it) as? LiteAppValidators.FolderValidationResult.Valid)?.normalized }
+            ?: return
+        val existingFolders = liteAppQueries.getAllFolders().executeAsList()
+        val matched = existingFolders.firstOrNull { it.name.trim().equals(validName, ignoreCase = true) }
+        val folderId = if (matched != null) {
+            matched._id
+        } else {
+            val nextOrder = maxOf(
+                liteAppQueries.getMaxDisplayOrder().executeAsOne(),
+                liteAppQueries.getMaxFolderDisplayOrder().executeAsOne(),
+            ) + 1L
+            liteAppQueries.insertFolder(name = validName, displayOrder = nextOrder)
+            liteAppQueries.lastInsertRowId().executeAsOne()
+        }
+        val memberOrder = liteAppQueries.getMaxFolderMemberOrder(folderId).executeAsOne() + 1L
+        liteAppQueries.upsertLiteAppFolder(
+            liteAppKey = liteAppKey,
+            folderId = folderId,
+            displayOrder = memberOrder,
+        )
     }
 
     private fun attachRestoredTagsLocked(
@@ -1032,6 +1250,18 @@ private fun DbEndpoint.toDomain(): Endpoint = Endpoint(
 private fun DbTag.toDomain(): Tag = Tag(
     id = _id,
     name = name,
+    displayOrder = displayOrder,
+)
+
+private fun DbFolder.toDomain(): Folder = Folder(
+    id = _id,
+    name = name,
+    displayOrder = displayOrder,
+)
+
+private fun DbLiteAppFolder.toDomain(): LiteAppFolderMembership = LiteAppFolderMembership(
+    liteAppKey = liteAppKey,
+    folderId = folderId,
     displayOrder = displayOrder,
 )
 
