@@ -27,7 +27,7 @@
     <string name="browser_minimize_to_home">Minimize to Home</string>
     <string name="browser_close_lite_app">Close Lite App</string>
     <string name="browser_reader_mode">Reader Mode</string>
-    <string name="browser_reader_available">Reader Mode available</string>
+    <string name="browser_reader_available">Article ready</string>
     <string name="browser_untitled_page">Untitled</string>
     <string name="browser_default_lite_app">Lite App</string>
     <string name="browser_loading_progress">Loading %1$d%%</string>
