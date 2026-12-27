@@ -387,7 +387,7 @@ private fun BrowserToolbarOverflowMenu(
                         text = { Text(text = stringResource(R.string.browser_stop)) },
                         leadingIcon = {
                             Icon(
-                                painter = painterResource(CoreUiR.drawable.ic_litebox_close),
+                                painter = painterResource(CoreUiR.drawable.ic_litebox_stop),
                                 contentDescription = null,
                             )
                         },
