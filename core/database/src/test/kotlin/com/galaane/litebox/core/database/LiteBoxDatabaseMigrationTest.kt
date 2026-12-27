@@ -23,8 +23,8 @@ class LiteBoxDatabaseMigrationTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun migrateV1ToV3_preservesAllV1DataAndCreatesIndexedV2AndV3Schemas() {
-        assertEquals(3L, LiteBoxDatabase.Schema.version)
+    fun migrateV1ToV4_preservesAllV1DataAndCreatesIndexedV2ToV4Schemas() {
+        assertEquals(4L, LiteBoxDatabase.Schema.version)
 
         val dbFile = tempFolder.newFile("litebox-v1.db")
         val jdbcUrl = "jdbc:sqlite:${dbFile.absolutePath}"
@@ -37,22 +37,22 @@ class LiteBoxDatabaseMigrationTest {
             assertEquals(1L, queryLong(v1Driver, "PRAGMA user_version"))
         }
 
-        // Reopen with LiteBoxDatabase.Schema to trigger real v1 -> v2 -> v3 migration.
+        // Reopen with LiteBoxDatabase.Schema to trigger real v1 -> v2 -> v3 -> v4 migration.
         JdbcSqliteDriver(
             url = jdbcUrl,
             properties = Properties(),
             schema = LiteBoxDatabase.Schema,
-        ).use { v3Driver ->
-            v3Driver.execute(null, "PRAGMA foreign_keys = ON", 0)
+        ).use { v4Driver ->
+            v4Driver.execute(null, "PRAGMA foreign_keys = ON", 0)
 
-            assertEquals(3L, queryLong(v3Driver, "PRAGMA user_version"))
-            assertEquals("ok", queryString(v3Driver, "PRAGMA integrity_check"))
+            assertEquals(4L, queryLong(v4Driver, "PRAGMA user_version"))
+            assertEquals("ok", queryString(v4Driver, "PRAGMA integrity_check"))
             assertTrue(
                 "Expected zero foreign key violations after migration",
-                queryFirstColumnStrings(v3Driver, "PRAGMA foreign_key_check").isEmpty(),
+                queryFirstColumnStrings(v4Driver, "PRAGMA foreign_key_check").isEmpty(),
             )
 
-            val db = DatabaseFactory.createLiteBoxDatabase(v3Driver)
+            val db = DatabaseFactory.createLiteBoxDatabase(v4Driver)
 
             // Verify v1 rows remained intact.
             val app = db.liteAppQueries.findLiteAppByKey("sample-app").executeAsOne()
@@ -69,13 +69,13 @@ class LiteBoxDatabaseMigrationTest {
             assertEquals("Work", db.sandboxMetadataQueries.getByName(Sandbox.BLUE.suffix).executeAsOne().label)
             assertEquals(1, db.userAgentPresetQueries.selectAll().executeAsList().size)
 
-            // Verify all 6 v2 tables and v2+v3 indexes exist in sqlite_master.
+            // Verify all v2 and v4 tables and v2+v3+v4 indexes exist in sqlite_master.
             val tables = queryFirstColumnStrings(
-                v3Driver,
+                v4Driver,
                 "SELECT name FROM sqlite_master WHERE type = 'table'",
             ).toSet()
             val indexes = queryFirstColumnStrings(
-                v3Driver,
+                v4Driver,
                 "SELECT name FROM sqlite_master WHERE type = 'index'",
             ).toSet()
 
@@ -86,6 +86,8 @@ class LiteBoxDatabaseMigrationTest {
                 "DomainUserAgentRule",
                 "SslOverride",
                 "SandboxActivity",
+                "Folder",
+                "LiteAppFolder",
             )) {
                 assertTrue("Missing table $expectedTable", expectedTable in tables)
             }
@@ -94,6 +96,7 @@ class LiteBoxDatabaseMigrationTest {
             assertTrue("Entry_feedSourceUrl" in indexes)
             assertTrue("Entry_acknowledgedAtMs" in indexes)
             assertTrue("LiteAppTag_tagId" in indexes)
+            assertTrue("LiteAppFolder_folderId" in indexes)
             assertFalse("LiteApp_key" in indexes)
             assertFalse("Tag_name" in indexes)
 
@@ -161,7 +164,7 @@ class LiteBoxDatabaseMigrationTest {
     }
 
     @Test
-    fun migrateV2ToV3_addsIndexesDropsRedundantIndexesAndUpdatesLiteAppSubsetView() {
+    fun migrateV2ToV4_addsIndexesDropsRedundantIndexesAndUpdatesLiteAppSubsetView() {
         val dbFile = tempFolder.newFile("litebox-v2.db")
         val jdbcUrl = "jdbc:sqlite:${dbFile.absolutePath}"
 
@@ -178,24 +181,25 @@ class LiteBoxDatabaseMigrationTest {
             url = jdbcUrl,
             properties = Properties(),
             schema = LiteBoxDatabase.Schema,
-        ).use { v3Driver ->
-            v3Driver.execute(null, "PRAGMA foreign_keys = ON", 0)
-            assertEquals(3L, queryLong(v3Driver, "PRAGMA user_version"))
-            assertEquals("ok", queryString(v3Driver, "PRAGMA integrity_check"))
-            assertTrue(queryFirstColumnStrings(v3Driver, "PRAGMA foreign_key_check").isEmpty())
+        ).use { v4Driver ->
+            v4Driver.execute(null, "PRAGMA foreign_keys = ON", 0)
+            assertEquals(4L, queryLong(v4Driver, "PRAGMA user_version"))
+            assertEquals("ok", queryString(v4Driver, "PRAGMA integrity_check"))
+            assertTrue(queryFirstColumnStrings(v4Driver, "PRAGMA foreign_key_check").isEmpty())
 
             val indexes = queryFirstColumnStrings(
-                v3Driver,
+                v4Driver,
                 "SELECT name FROM sqlite_master WHERE type = 'index'",
             ).toSet()
             assertTrue("Entry_feedSourceUrl" in indexes)
             assertTrue("Entry_acknowledgedAtMs" in indexes)
             assertTrue("LiteAppTag_tagId" in indexes)
+            assertTrue("LiteAppFolder_folderId" in indexes)
             assertFalse("LiteApp_key" in indexes)
             assertFalse("Tag_name" in indexes)
 
             val partialIndexSql = queryString(
-                v3Driver,
+                v4Driver,
                 "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'Entry_acknowledgedAtMs'",
             )
             assertTrue(
@@ -203,7 +207,7 @@ class LiteBoxDatabaseMigrationTest {
                 partialIndexSql.contains("acknowledgedAtMs IS NULL", ignoreCase = true),
             )
 
-            val db = DatabaseFactory.createLiteBoxDatabase(v3Driver)
+            val db = DatabaseFactory.createLiteBoxDatabase(v4Driver)
             val homeSubset = db.liteAppQueries.liteAppsForHome().executeAsOne()
             assertEquals("sample-app", homeSubset.key)
             assertEquals("#112233", homeSubset.themeColorHex)
@@ -213,17 +217,93 @@ class LiteBoxDatabaseMigrationTest {
 
             // Confirm SQLite planner uses the new secondary indexes.
             val entryPlan = queryExplainDetail(
-                v3Driver,
+                v4Driver,
                 "EXPLAIN QUERY PLAN SELECT * FROM Entry WHERE feedSourceUrl = 'https://sample.example/feed.xml'",
             )
             assertTrue("Expected Entry_feedSourceUrl in query plan: $entryPlan", entryPlan.contains("Entry_feedSourceUrl"))
 
             val tagPlan = queryExplainDetail(
-                v3Driver,
+                v4Driver,
                 "EXPLAIN QUERY PLAN SELECT liteAppKey FROM LiteAppTag WHERE tagId = 1",
             )
             assertTrue("Expected LiteAppTag_tagId in query plan: $tagPlan", tagPlan.contains("LiteAppTag_tagId"))
         }
+    }
+
+    @Test
+    fun migrateV3ToV4_addsFolderTablesIndexAndEnforcesForeignKeyCascade() {
+        val dbFile = tempFolder.newFile("litebox-v3.db")
+        val jdbcUrl = "jdbc:sqlite:${dbFile.absolutePath}"
+
+        // Build an authentic v3 database (v1 schema + v2 tables + v3 indexes/view + second app).
+        JdbcSqliteDriver(jdbcUrl).use { v3Driver ->
+            v3Driver.execute(null, "PRAGMA foreign_keys = ON", 0)
+            executeV1SchemaAndSeed(v3Driver)
+            executeV2AdditionsAndSeed(v3Driver)
+            executeV3Additions(v3Driver)
+            v3Driver.execute(
+                null,
+                """
+                INSERT INTO LiteApp(key, name, startUrl, sandbox, themeColorHex, displayOrder, priority, settings, permissions)
+                VALUES ('second-app', 'Second App', 'https://second.example/', 'sandbox.red', '#223344', 1, 1, '{}', '{}')
+                """.trimIndent(),
+                0,
+            )
+            v3Driver.execute(null, "PRAGMA user_version = 3", 0)
+            assertEquals(3L, queryLong(v3Driver, "PRAGMA user_version"))
+        }
+
+        JdbcSqliteDriver(
+            url = jdbcUrl,
+            properties = Properties().apply { setProperty("foreign_keys", "true") },
+            schema = LiteBoxDatabase.Schema,
+        ).use { v4Driver ->
+            assertEquals(1L, queryLong(v4Driver, "PRAGMA foreign_keys"))
+            assertEquals(4L, queryLong(v4Driver, "PRAGMA user_version"))
+            assertEquals("ok", queryString(v4Driver, "PRAGMA integrity_check"))
+            assertTrue(queryFirstColumnStrings(v4Driver, "PRAGMA foreign_key_check").isEmpty())
+
+            val tables = queryFirstColumnStrings(v4Driver, "SELECT name FROM sqlite_master WHERE type = 'table'").toSet()
+            val indexes = queryFirstColumnStrings(v4Driver, "SELECT name FROM sqlite_master WHERE type = 'index'").toSet()
+            assertTrue("Folder" in tables)
+            assertTrue("LiteAppFolder" in tables)
+            assertTrue("LiteAppFolder_folderId" in indexes)
+
+            val db = DatabaseFactory.createLiteBoxDatabase(v4Driver)
+            val folderId = db.transactionWithResult {
+                db.liteAppQueries.insertFolder(name = "Social", displayOrder = 0L)
+                db.liteAppQueries.lastInsertRowId().executeAsOne()
+            }
+            db.liteAppQueries.upsertLiteAppFolder(liteAppKey = "sample-app", folderId = folderId, displayOrder = 0L)
+            db.liteAppQueries.upsertLiteAppFolder(liteAppKey = "second-app", folderId = folderId, displayOrder = 1L)
+
+            // Deleting a Lite-App cascades only its membership row, keeping the Folder.
+            db.liteAppQueries.deleteLiteAppByKey("second-app")
+            assertEquals(1, db.liteAppQueries.getAllLiteAppFolders().executeAsList().size)
+            assertEquals(1, db.liteAppQueries.getAllFolders().executeAsList().size)
+
+            // Deleting a Folder cascades only LiteAppFolder rows, keeping member Lite-Apps.
+            db.liteAppQueries.deleteFolderById(folderId)
+            assertTrue(db.liteAppQueries.getAllLiteAppFolders().executeAsList().isEmpty())
+            assertTrue(db.liteAppQueries.getAllFolders().executeAsList().isEmpty())
+            assertEquals("Sample App", db.liteAppQueries.findLiteAppByKey("sample-app").executeAsOne().name)
+        }
+    }
+
+    private fun executeV3Additions(driver: JdbcSqliteDriver) {
+        listOf(
+            "CREATE INDEX IF NOT EXISTS Entry_feedSourceUrl ON Entry(feedSourceUrl)",
+            "CREATE INDEX IF NOT EXISTS Entry_acknowledgedAtMs ON Entry(acknowledgedAtMs) WHERE acknowledgedAtMs IS NULL",
+            "CREATE INDEX IF NOT EXISTS LiteAppTag_tagId ON LiteAppTag(tagId)",
+            "DROP INDEX IF EXISTS LiteApp_key",
+            "DROP INDEX IF EXISTS Tag_name",
+            "DROP VIEW IF EXISTS LiteAppSubset",
+            """
+            CREATE VIEW LiteAppSubset AS
+              SELECT name, displayOrder, startUrl, key, sandbox, themeColorHex
+              FROM LiteApp
+            """.trimIndent(),
+        ).forEach { sql -> driver.execute(null, sql, 0) }
     }
 
     @Test
