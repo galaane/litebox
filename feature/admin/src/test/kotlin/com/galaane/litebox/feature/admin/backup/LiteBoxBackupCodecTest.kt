@@ -975,4 +975,102 @@ class LiteBoxBackupCodecTest {
         assertEquals(4, restored.rawTagCount)
         assertEquals(listOf(tag40, tag41, tag64), restored.bundle.tagNames)
     }
+
+    @Test
+    fun buildExportManifest_includesNormalizedFolderWhenPresentAndOmitsWhenNullOrInvalid() {
+        val baseBundle = LiteAppExportBundle(
+            liteApp = LiteApp(
+                id = 10L,
+                key = "ig.example-1234",
+                name = "IG",
+                startUrl = "https://ig.example/",
+                settings = CoreWebViewSettings(),
+                permissions = Permissions(),
+            ),
+            endpoints = emptyList(),
+            tagNames = emptyList(),
+            userScripts = emptyList(),
+        )
+
+        val withFolder = LiteBoxBackupCodec.buildExportManifest(baseBundle.copy(folderName = "  Social  "))
+        assertEquals(6, withFolder.manifestVersion)
+        assertEquals("Social", withFolder.folder)
+        val withFolderJson = LiteBoxBackupCodec.encodeManifestJson(withFolder)
+        assertTrue(withFolderJson.contains(""""manifest_version": 6"""))
+        assertTrue(withFolderJson.contains(""""folder": "Social""""))
+
+        val withoutFolder = LiteBoxBackupCodec.buildExportManifest(baseBundle.copy(folderName = null))
+        assertNull(withoutFolder.folder)
+        assertFalse(LiteBoxBackupCodec.encodeManifestJson(withoutFolder).contains(""""folder""""))
+
+        val invalidFolder = LiteBoxBackupCodec.buildExportManifest(baseBundle.copy(folderName = "a".repeat(41)))
+        assertNull(invalidFolder.folder)
+        assertFalse(LiteBoxBackupCodec.encodeManifestJson(invalidFolder).contains(""""folder""""))
+    }
+
+    @Test
+    fun parseAndNormalizeRestoreManifest_decodesValidFolderAndSafelyDropsInvalidOrNonStringValues() {
+        for (version in 3..6) {
+            val validJson = """
+                {
+                  "manifest_version": $version,
+                  "key": "ig-v$version",
+                  "name": "IG",
+                  "start_url": "https://ig.example/",
+                  "folder": "  Social  "
+                }
+            """.trimIndent()
+            val parsed = LiteBoxBackupCodec.parseAndNormalizeRestoreManifest(validJson).getOrThrow()
+            assertEquals("Social", parsed.bundle.folderName)
+
+            val absentJson = """
+                {
+                  "manifest_version": $version,
+                  "key": "ig-absent-v$version",
+                  "name": "IG",
+                  "start_url": "https://ig.example/"
+                }
+            """.trimIndent()
+            assertNull(LiteBoxBackupCodec.parseAndNormalizeRestoreManifest(absentJson).getOrThrow().bundle.folderName)
+        }
+
+        val badFolderLiterals = listOf(
+            """""""",
+            """"   """",
+            """"${"a".repeat(41)}"""",
+            """"bad\u0000folder"""",
+            "123",
+            "true",
+            "null",
+            "[]",
+        )
+        for (literal in badFolderLiterals) {
+            val json = """
+                {
+                  "manifest_version": 6,
+                  "key": "ig-bad",
+                  "name": "IG",
+                  "start_url": "https://ig.example/",
+                  "folder": $literal
+                }
+            """.trimIndent()
+            val parsed = LiteBoxBackupCodec.parseAndNormalizeRestoreManifest(json)
+            assertTrue("Expected restore to succeed while dropping invalid folder=$literal", parsed.isSuccess)
+            assertNull("Expected null folderName for literal=$literal", parsed.getOrThrow().bundle.folderName)
+        }
+    }
+
+    @Test
+    fun allocateCopyBundle_preservesFolderName() {
+        val source = LiteBoxBackupCodec.parseAndNormalizeRestoreManifest(
+            """{"manifest_version":6,"key":"ig-1","name":"IG","start_url":"https://ig.example/","folder":"Social"}""",
+        ).getOrThrow().bundle
+
+        val copy = LiteBoxBackupCodec.allocateCopyBundle(
+            source = source,
+            existingKeys = mutableSetOf("ig-1"),
+            keyGenerator = { "ig-copy" },
+        )
+        assertEquals("Social", copy.folderName)
+    }
 }

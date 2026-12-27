@@ -9,6 +9,7 @@ import java.util.Locale
 /** Pure-Kotlin URL, color, tag, and sandbox label validators for `:feature:admin`. */
 object AdminUrlValidators {
     const val MAX_TAG_LENGTH: Int = 40
+    const val MAX_FOLDER_LENGTH: Int = LiteAppValidators.MAX_FOLDER_LENGTH
     const val MAX_SANDBOX_LABEL_LENGTH: Int = SandboxProfileValidator.MAX_SANDBOX_LABEL_LENGTH
 
     private val SCHEME_WITH_SLASHES_REGEX = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
@@ -119,6 +120,20 @@ object AdminUrlValidators {
                     Result.failure(IllegalArgumentException("Tag name exceeds $MAX_TAG_LENGTH characters"))
                 LiteAppValidators.TagValidationFailure.CONTROL_CHARS ->
                     Result.failure(IllegalArgumentException("Tag name contains control characters"))
+            }
+        }
+
+    /** Trims and validates a Home folder name (`1..MAX_FOLDER_LENGTH` chars, no ISO control chars). */
+    fun normalizeFolderName(raw: String): Result<String> =
+        when (val result = LiteAppValidators.validateFolderName(raw, maxLength = MAX_FOLDER_LENGTH)) {
+            is LiteAppValidators.FolderValidationResult.Valid -> Result.success(result.normalized)
+            is LiteAppValidators.FolderValidationResult.Invalid -> when (result.reason) {
+                LiteAppValidators.FolderValidationFailure.BLANK ->
+                    Result.failure(IllegalArgumentException("Folder name cannot be blank"))
+                LiteAppValidators.FolderValidationFailure.TOO_LONG ->
+                    Result.failure(IllegalArgumentException("Folder name exceeds $MAX_FOLDER_LENGTH characters"))
+                LiteAppValidators.FolderValidationFailure.CONTROL_CHARS ->
+                    Result.failure(IllegalArgumentException("Folder name contains control characters"))
             }
         }
 
