@@ -51,6 +51,20 @@ data class Tag(
     val displayOrder: Long? = null,
 )
 
+/** User-defined Home folder grouping Lite-Apps into a single launcher card. */
+data class Folder(
+    val id: Long = 0L,
+    val name: String,
+    val displayOrder: Long? = null,
+)
+
+/** One-to-one membership assigning a Lite-App to at most one [Folder] with per-folder ordering. */
+data class LiteAppFolderMembership(
+    val liteAppKey: String,
+    val folderId: Long,
+    val displayOrder: Long? = null,
+)
+
 /** Reference to an installed `.user.js` file attached to a Lite-App. */
 @Serializable
 data class UserScriptRef(

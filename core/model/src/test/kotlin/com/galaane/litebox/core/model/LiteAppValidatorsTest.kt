@@ -72,4 +72,37 @@ class LiteAppValidatorsTest {
             LiteAppValidators.validateTagName("Bad\u0007Tag"),
         )
     }
+
+    @Test
+    fun validateFolderName_trimsValidAndRejectsBlankTooLongAndControlChars() {
+        assertEquals(40, LiteAppValidators.MAX_FOLDER_LENGTH)
+        assertEquals(
+            LiteAppValidators.FolderValidationResult.Valid("Social"),
+            LiteAppValidators.validateFolderName("  Social  "),
+        )
+        assertEquals(
+            LiteAppValidators.FolderValidationResult.Valid("F".repeat(40)),
+            LiteAppValidators.validateFolderName("F".repeat(40)),
+        )
+        assertEquals(
+            LiteAppValidators.FolderValidationResult.Invalid(LiteAppValidators.FolderValidationFailure.TOO_LONG),
+            LiteAppValidators.validateFolderName("F".repeat(41)),
+        )
+        assertEquals(
+            LiteAppValidators.FolderValidationResult.Invalid(LiteAppValidators.FolderValidationFailure.BLANK),
+            LiteAppValidators.validateFolderName(""),
+        )
+        assertEquals(
+            LiteAppValidators.FolderValidationResult.Invalid(LiteAppValidators.FolderValidationFailure.BLANK),
+            LiteAppValidators.validateFolderName("   "),
+        )
+        assertEquals(
+            LiteAppValidators.FolderValidationResult.Invalid(LiteAppValidators.FolderValidationFailure.CONTROL_CHARS),
+            LiteAppValidators.validateFolderName("Soc\u0000ial"),
+        )
+        assertEquals(
+            LiteAppValidators.FolderValidationResult.Invalid(LiteAppValidators.FolderValidationFailure.CONTROL_CHARS),
+            LiteAppValidators.validateFolderName("Soc\nial"),
+        )
+    }
 }
