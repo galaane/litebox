@@ -55,10 +55,26 @@ CREATE TABLE LiteAppUserScript (
   FOREIGN KEY(liteAppKey) REFERENCES LiteApp(key) ON DELETE CASCADE
 );
 
+CREATE TABLE Folder (
+  _id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  displayOrder INTEGER,
+  UNIQUE (name) ON CONFLICT IGNORE
+);
+
+CREATE TABLE LiteAppFolder (
+  liteAppKey TEXT PRIMARY KEY NOT NULL,
+  folderId INTEGER NOT NULL,
+  displayOrder INTEGER,
+  FOREIGN KEY(liteAppKey) REFERENCES LiteApp(key) ON DELETE CASCADE,
+  FOREIGN KEY(folderId) REFERENCES Folder(_id) ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS LiteApp_startUrl ON LiteApp(startUrl);
 CREATE INDEX IF NOT EXISTS LiteApp_sandbox ON LiteApp(sandbox);
 CREATE INDEX IF NOT EXISTS Endpoint_role ON Endpoint(role);
 CREATE INDEX IF NOT EXISTS LiteAppTag_tagId ON LiteAppTag(tagId);
+CREATE INDEX IF NOT EXISTS LiteAppFolder_folderId ON LiteAppFolder(folderId);
 
 findLiteAppByKey:
 SELECT _id, key, name, startUrl, sandbox, themeColorHex, displayOrder, priority, settings, permissions
@@ -297,4 +313,90 @@ WHERE userScriptFile = :userScriptFile;
 
 deleteUserScriptsForLiteApp:
 DELETE FROM LiteAppUserScript
+WHERE liteAppKey = :liteAppKey;
+
+getAllFolders:
+SELECT _id, name, displayOrder
+FROM Folder
+ORDER BY displayOrder ASC, name ASC;
+
+findFolderById:
+SELECT _id, name, displayOrder
+FROM Folder
+WHERE _id = :id;
+
+getMaxFolderDisplayOrder:
+SELECT COALESCE(MAX(displayOrder), -1)
+FROM Folder;
+
+insertFolder:
+INSERT INTO Folder(name, displayOrder)
+VALUES (:name, :displayOrder);
+
+lastInsertRowId:
+SELECT last_insert_rowid();
+
+updateFolderName:
+UPDATE Folder
+SET name = :name
+WHERE _id = :id;
+
+updateFolderDisplayOrder:
+UPDATE Folder
+SET displayOrder = :displayOrder
+WHERE _id = :id;
+
+deleteFolderById:
+DELETE FROM Folder
+WHERE _id = :id;
+
+getAllLiteAppFolders:
+SELECT liteAppKey, folderId, displayOrder
+FROM LiteAppFolder
+WHERE liteAppKey != 'DEFAULT'
+ORDER BY folderId ASC, displayOrder ASC, liteAppKey ASC;
+
+getFolderNameForLiteApp:
+SELECT Folder.name
+FROM LiteAppFolder
+INNER JOIN Folder ON LiteAppFolder.folderId = Folder._id
+WHERE LiteAppFolder.liteAppKey = :liteAppKey;
+
+getAllFolderNamesForNonDefaultLiteApps:
+SELECT LiteAppFolder.liteAppKey, Folder.name
+FROM LiteAppFolder
+INNER JOIN Folder ON LiteAppFolder.folderId = Folder._id
+WHERE LiteAppFolder.liteAppKey != 'DEFAULT'
+ORDER BY LiteAppFolder.liteAppKey ASC;
+
+getMaxFolderMemberOrder:
+SELECT COALESCE(MAX(displayOrder), -1)
+FROM LiteAppFolder
+WHERE folderId = :folderId;
+
+upsertLiteAppFolder:
+INSERT INTO LiteAppFolder(liteAppKey, folderId, displayOrder)
+VALUES (:liteAppKey, :folderId, :displayOrder)
+ON CONFLICT(liteAppKey) DO UPDATE SET
+  folderId = excluded.folderId,
+  displayOrder = excluded.displayOrder;
+
+updateLiteAppFolderOrder:
+UPDATE LiteAppFolder
+SET displayOrder = :displayOrder
+WHERE liteAppKey = :liteAppKey;
+
+getFolderMembershipForLiteApp:
+SELECT liteAppKey, folderId, displayOrder
+FROM LiteAppFolder
+WHERE liteAppKey = :liteAppKey;
+
+getFolderMembersByFolderId:
+SELECT liteAppKey, folderId, displayOrder
+FROM LiteAppFolder
+WHERE folderId = :folderId
+ORDER BY displayOrder ASC, liteAppKey ASC;
+
+removeLiteAppFromFolder:
+DELETE FROM LiteAppFolder
 WHERE liteAppKey = :liteAppKey;

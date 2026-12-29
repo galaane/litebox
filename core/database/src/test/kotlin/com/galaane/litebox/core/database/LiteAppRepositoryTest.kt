@@ -1144,7 +1144,7 @@ class LiteAppRepositoryTest {
 
             countedDriver.resetCounts()
             val bulkBundles = countedRepo.getAllLiteAppExportBundles()
-            assertEquals(8, countedDriver.queryAndExecCount) // 1 + 7 constant batch queries, not 1 + 7*8
+            assertEquals(9, countedDriver.queryAndExecCount) // 1 + 8 constant batch queries, not 1 + 8*8
             assertEquals(appCount, bulkBundles.size)
             for (bundle in bulkBundles) {
                 assertEquals(countedRepo.getLiteAppExportBundle(bundle.liteApp.key), bundle)
@@ -1157,6 +1157,154 @@ class LiteAppRepositoryTest {
         } finally {
             rawDriver.close()
         }
+    }
+
+    @Test
+    fun folderCrud_enforcesCaseInsensitiveUniquenessAndUngroupsOnDelete() = runTest(testDispatcher) {
+        repository.upsertLiteApp(LiteApp(key = "ig-1", name = "IG Main", startUrl = "https://ig.example/1", displayOrder = 0L))
+        repository.upsertLiteApp(LiteApp(key = "ig-2", name = "IG Work", startUrl = "https://ig.example/2", displayOrder = 1L))
+
+        val social = repository.createFolderWithMembers("  Social  ", displayOrder = 0L, memberKeys = listOf("ig-1", "ig-2", DEFAULT_LITE_APP_KEY, "missing"))
+        assertNotNull(social)
+        assertEquals("Social", social!!.name)
+        assertNull(repository.createFolderWithMembers("social", displayOrder = 1L))
+        assertNull(repository.createFolderWithMembers("   ", displayOrder = 1L))
+
+        val other = repository.createFolderWithMembers("Work", displayOrder = 1L)
+        assertNotNull(other)
+        assertFalse(repository.renameFolder(other!!.id, "SOCIAL"))
+        assertTrue(repository.renameFolder(other.id, "  Career  "))
+        assertEquals("Career", repository.getAllFolders().single { it.id == other.id }.name)
+
+        // Delete Social -> memberships cascade away, apps remain intact.
+        repository.deleteFolder(social.id)
+        assertTrue(repository.getAllFolderMemberships().isEmpty())
+        assertEquals(listOf("ig-1", "ig-2"), repository.getLiteAppsForHome().map { it.key })
+    }
+
+    @Test
+    fun upsertLiteApp_preservesExistingFolderMembership() = runTest(testDispatcher) {
+        val initial = LiteApp(key = "ig-1", name = "IG", startUrl = "https://ig.example/", sandbox = Sandbox.BLUE.suffix, displayOrder = 0L)
+        repository.upsertLiteApp(initial)
+        val folder = repository.createFolderWithMembers("Social", displayOrder = 0L, memberKeys = listOf("ig-1"))!!
+
+        repository.upsertLiteApp(initial.copy(name = "IG Renamed", sandbox = Sandbox.RED.suffix, displayOrder = 5L))
+
+        val memberships = repository.getAllFolderMemberships()
+        assertEquals(1, memberships.size)
+        assertEquals(folder.id, memberships.single().folderId)
+        assertEquals("ig-1", memberships.single().liteAppKey)
+        assertEquals(0L, memberships.single().displayOrder)
+    }
+
+    @Test
+    fun setLiteAppFolderAndSetFolderMembers_atomicallyMovesAppBetweenFoldersAndPreservesRetainedOrder() = runTest(testDispatcher) {
+        repository.upsertLiteApp(LiteApp(key = "a", name = "A", startUrl = "https://a.example/", displayOrder = 0L))
+        repository.upsertLiteApp(LiteApp(key = "b", name = "B", startUrl = "https://b.example/", displayOrder = 1L))
+        repository.upsertLiteApp(LiteApp(key = "c", name = "C", startUrl = "https://c.example/", displayOrder = 2L))
+
+        val folderA = repository.createFolderWithMembers("Folder A", displayOrder = 0L, memberKeys = listOf("a", "b"))!!
+        val folderB = repository.createFolderWithMembers("Folder B", displayOrder = 1L, memberKeys = listOf("c"))!!
+
+        // Move "a" from Folder A -> Folder B directly.
+        assertTrue(repository.setLiteAppFolder("a", folderB.id))
+        // Re-moving to the same folder is a true no-op.
+        assertTrue(repository.setLiteAppFolder("a", folderB.id))
+        val afterMove = repository.getAllFolderMemberships().associateBy { it.liteAppKey }
+        assertEquals(folderB.id, afterMove["a"]?.folderId)
+        assertEquals(1L, afterMove["a"]?.displayOrder)
+        assertEquals(folderA.id, afterMove["b"]?.folderId)
+
+        // Replace Folder A members with ["b", "a"] -> "b" retained first, "a" atomically moved back.
+        assertTrue(repository.setFolderMembers(folderA.id, listOf("b", "a")))
+        val inA = repository.getAllFolderMemberships().filter { it.folderId == folderA.id }.sortedBy { it.displayOrder }
+        val inB = repository.getAllFolderMemberships().filter { it.folderId == folderB.id }
+        assertEquals(listOf("b", "a"), inA.map { it.liteAppKey })
+        assertEquals(listOf(0L, 1L), inA.map { it.displayOrder })
+        assertEquals(listOf("c"), inB.map { it.liteAppKey })
+
+        // Passing null ungroups the app back to Home.
+        assertTrue(repository.setLiteAppFolder("b", null))
+        assertNull(repository.getAllFolderMemberships().firstOrNull { it.liteAppKey == "b" })
+
+        // Missing folder, missing app, or DEFAULT key return false explicitly.
+        assertFalse(repository.setLiteAppFolder("a", 9999L))
+        assertFalse(repository.setLiteAppFolder("missing", folderA.id))
+        assertFalse(repository.setLiteAppFolder("missing", null))
+        assertFalse(repository.setLiteAppFolder(DEFAULT_LITE_APP_KEY, folderA.id))
+        assertFalse(repository.setFolderMembers(9999L, listOf("a")))
+    }
+
+    @Test
+    fun reorderHomeEntriesAndReorderFolderMembers_persistContiguousOrders() = runTest(testDispatcher) {
+        repository.upsertLiteApp(LiteApp(key = "loose", name = "Loose", startUrl = "https://loose.example/", displayOrder = 0L))
+        repository.upsertLiteApp(LiteApp(key = "m1", name = "M1", startUrl = "https://m1.example/", displayOrder = 1L))
+        repository.upsertLiteApp(LiteApp(key = "m2", name = "M2", startUrl = "https://m2.example/", displayOrder = 2L))
+        val folder = repository.createFolderWithMembers("Group", displayOrder = 1L, memberKeys = listOf("m1", "m2"))!!
+
+        repository.reorderHomeEntries(
+            listOf(
+                HomeOrderEntry.Folder(folder.id),
+                HomeOrderEntry.LiteApp("loose"),
+            ),
+        )
+        assertEquals(0L, repository.getAllFolders().single().displayOrder)
+        assertEquals(1L, repository.getByKey("loose")?.displayOrder)
+
+        // Non-members and duplicates are filtered cleanly.
+        repository.reorderFolderMembers(folder.id, listOf("loose", "m2", "m2", "m1"))
+        val members = repository.getAllFolderMemberships().sortedBy { it.displayOrder }
+        assertEquals(listOf("m2", "m1"), members.map { it.liteAppKey })
+        assertEquals(listOf(0L, 1L), members.map { it.displayOrder })
+    }
+
+    @Test
+    fun exportAndRestoreLiteAppBundle_roundTripsFolderNameWithCaseInsensitiveReuseAndOverwriteClear() = runTest(testDispatcher) {
+        val app1 = LiteApp(key = "ig-1", name = "IG 1", startUrl = "https://ig.example/1", displayOrder = 0L)
+        val app2 = LiteApp(key = "ig-2", name = "IG 2", startUrl = "https://ig.example/2", displayOrder = 1L)
+        repository.upsertLiteApp(app1)
+        repository.createFolderWithMembers("Social", displayOrder = 0L, memberKeys = listOf("ig-1"))
+
+        val singleExport = repository.getLiteAppExportBundle("ig-1")!!
+        val batchExport = repository.getAllLiteAppExportBundles().single { it.liteApp.key == "ig-1" }
+        assertEquals("Social", singleExport.folderName)
+        assertEquals("Social", batchExport.folderName)
+
+        // Restore app2 with different casing -> reuses existing "Social" folder.
+        val restore2 = LiteAppRestoreBundle(
+            liteApp = app2,
+            endpoints = emptyList(),
+            tagNames = emptyList(),
+            userScripts = emptyList(),
+            folderName = "  social  ",
+        )
+        assertTrue(repository.restoreLiteAppBundle(restore2, overwriteExisting = false))
+        assertEquals(1, repository.getAllFolders().size)
+        assertEquals("Social", repository.getAllFolders().single().name)
+        assertEquals(2, repository.getAllFolderMemberships().size)
+
+        // Restore app3 with new folder name -> creates new folder automatically.
+        val restore3 = LiteAppRestoreBundle(
+            liteApp = LiteApp(key = "shop-1", name = "Shop", startUrl = "https://shop.example/"),
+            endpoints = emptyList(),
+            tagNames = emptyList(),
+            userScripts = emptyList(),
+            folderName = "Shopping",
+        )
+        assertTrue(repository.restoreLiteAppBundle(restore3, overwriteExisting = false))
+        assertEquals(2, repository.getAllFolders().size)
+        assertEquals("Shopping", repository.getLiteAppExportBundle("shop-1")?.folderName)
+
+        // Overwrite app1 with folderName = null -> clears its folder assignment cleanly.
+        val overwriteWithoutFolder = LiteAppRestoreBundle(
+            liteApp = app1.copy(name = "IG 1 Updated"),
+            endpoints = emptyList(),
+            tagNames = emptyList(),
+            userScripts = emptyList(),
+            folderName = null,
+        )
+        assertTrue(repository.restoreLiteAppBundle(overwriteWithoutFolder, overwriteExisting = true))
+        assertNull(repository.getLiteAppExportBundle("ig-1")?.folderName)
     }
 
     private class QueryCountingSqlDriver(

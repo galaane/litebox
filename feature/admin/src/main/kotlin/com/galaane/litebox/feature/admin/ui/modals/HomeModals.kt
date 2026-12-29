@@ -73,10 +73,24 @@ internal fun HomeModalContent(
                     onClick = { onEvent(AdminHomeEvent.RequestChangeSandbox(modal.item.liteApp.key)) },
                 )
                 ModalActionRowCard(
+                    iconRes = CoreUiR.drawable.ic_litebox_folder,
+                    label = modal.item.folderName?.let {
+                        stringResource(R.string.admin_modal_action_move_to_folder_current, it)
+                    } ?: stringResource(R.string.admin_modal_action_move_to_folder),
+                    onClick = {
+                        onEvent(
+                            AdminHomeEvent.RequestMoveToFolder(
+                                liteAppKey = modal.item.liteApp.key,
+                                returnToFolderId = modal.returnToFolderId,
+                            ),
+                        )
+                    },
+                )
+                ModalActionRowCard(
                     iconRes = CoreUiR.drawable.ic_litebox_backup,
                     label = stringResource(R.string.admin_modal_action_export_litebox),
                     onClick = {
-                        onEvent(AdminHomeEvent.DismissModal)
+                        onEvent(AdminHomeEvent.CloseAllModals)
                         onExportLiteApp(modal.item.liteApp.key, modal.item.liteApp.name)
                     },
                 )
@@ -184,6 +198,104 @@ internal fun HomeModalContent(
                 cancelLabel = stringResource(R.string.admin_action_cancel),
                 destructive = behavior.destructive,
                 backHandlerEnabled = backHandlerEnabled,
+            )
+        }
+
+        is AdminHomeModal.FolderContents -> {
+            val folderItem = homeState.folders.firstOrNull { it.folder.id == modal.folderId } ?: return
+            FolderContentsModal(
+                folderItem = folderItem,
+                isReorderMode = modal.isReorderMode,
+                sortOrder = homeState.sortOrder,
+                onEvent = onEvent,
+                onDismiss = dismiss,
+                backHandlerEnabled = backHandlerEnabled,
+                modifier = modifier,
+            )
+        }
+
+        is AdminHomeModal.FolderActions -> {
+            val folderItem = homeState.folders.firstOrNull { it.folder.id == modal.folderId } ?: return
+            FolderActionsModal(
+                folderItem = folderItem,
+                onEvent = onEvent,
+                onDismiss = dismiss,
+                backHandlerEnabled = backHandlerEnabled,
+                modifier = modifier,
+            )
+        }
+
+        is AdminHomeModal.CreateFolder -> {
+            CreateFolderModal(
+                modal = modal,
+                allItems = homeState.allItems,
+                onEvent = onEvent,
+                onDismiss = dismiss,
+                backHandlerEnabled = backHandlerEnabled,
+                modifier = modifier,
+            )
+        }
+
+        is AdminHomeModal.ManageFolderApps -> {
+            val folderItem = homeState.folders.firstOrNull { it.folder.id == modal.folderId } ?: return
+            ManageFolderAppsModal(
+                folderItem = folderItem,
+                selectedAppKeys = modal.selectedAppKeys,
+                allItems = homeState.allItems,
+                onEvent = onEvent,
+                onDismiss = dismiss,
+                backHandlerEnabled = backHandlerEnabled,
+                modifier = modifier,
+            )
+        }
+
+        is AdminHomeModal.RenameFolder -> {
+            AdminSingleInputModal(
+                title = stringResource(requireNotNull(behavior.titleRes)),
+                label = stringResource(R.string.admin_modal_folder_name_label),
+                value = modal.draftName,
+                error = modal.error,
+                confirmLabel = stringResource(R.string.admin_action_save),
+                onValueChange = { onEvent(AdminHomeEvent.UpdateFolderDraftName(it)) },
+                onConfirm = { onEvent(AdminHomeEvent.SubmitRenameFolder) },
+                onDismiss = dismiss,
+                backHandlerEnabled = backHandlerEnabled,
+                modifier = modifier,
+            )
+        }
+
+        is AdminHomeModal.ConfirmDeleteFolder -> {
+            val message = if (behavior.usesPluralMessage) {
+                pluralStringResource(
+                    R.plurals.admin_modal_delete_folder_message_assigned,
+                    modal.memberCount,
+                    modal.folderName,
+                    modal.memberCount,
+                )
+            } else {
+                stringResource(R.string.admin_modal_delete_folder_message, modal.folderName)
+            }
+            LiteBoxConfirmModal(
+                title = stringResource(requireNotNull(behavior.titleRes)),
+                message = message,
+                confirmLabel = stringResource(R.string.admin_action_delete),
+                onConfirm = { onEvent(AdminHomeEvent.ConfirmDeleteFolder(modal.folderId)) },
+                onDismiss = dismiss,
+                modifier = modifier,
+                cancelLabel = stringResource(R.string.admin_action_cancel),
+                destructive = behavior.destructive,
+                backHandlerEnabled = backHandlerEnabled,
+            )
+        }
+
+        is AdminHomeModal.MoveToFolder -> {
+            MoveToFolderModal(
+                modal = modal,
+                folders = homeState.folders,
+                onEvent = onEvent,
+                onDismiss = dismiss,
+                backHandlerEnabled = backHandlerEnabled,
+                modifier = modifier,
             )
         }
     }

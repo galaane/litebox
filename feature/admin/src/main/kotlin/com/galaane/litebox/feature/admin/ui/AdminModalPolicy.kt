@@ -71,6 +71,25 @@ internal object AdminModalPolicy {
             destructive = true,
             usesPluralMessage = modal.assignedCount > 0,
         )
+        is AdminHomeModal.FolderContents -> AdminModalBehavior(titleRes = null)
+        is AdminHomeModal.FolderActions -> AdminModalBehavior(titleRes = null)
+        is AdminHomeModal.CreateFolder -> AdminModalBehavior(
+            titleRes = R.string.admin_modal_create_folder_title,
+        )
+        is AdminHomeModal.ManageFolderApps -> AdminModalBehavior(
+            titleRes = R.string.admin_modal_manage_folder_title,
+        )
+        is AdminHomeModal.RenameFolder -> AdminModalBehavior(
+            titleRes = R.string.admin_modal_rename_folder_title,
+        )
+        is AdminHomeModal.ConfirmDeleteFolder -> AdminModalBehavior(
+            titleRes = R.string.admin_modal_delete_folder_title,
+            destructive = true,
+            usesPluralMessage = modal.memberCount > 0,
+        )
+        is AdminHomeModal.MoveToFolder -> AdminModalBehavior(
+            titleRes = R.string.admin_modal_move_to_folder_title,
+        )
     }
 
     fun describeCreateLiteAppModal(modal: CreateLiteAppModal): AdminModalBehavior = when (modal) {

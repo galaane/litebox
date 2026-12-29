@@ -17,6 +17,11 @@ internal object AdminToastStrings {
         AdminToastKey.TAG_CREATED,
         AdminToastKey.TAG_RENAMED,
         AdminToastKey.TAG_DELETED,
+        AdminToastKey.FOLDER_CREATED,
+        AdminToastKey.FOLDER_RENAMED,
+        AdminToastKey.FOLDER_DELETED,
+        AdminToastKey.FOLDER_UPDATED,
+        AdminToastKey.LITE_APP_FOLDER_UPDATED,
         AdminToastKey.BLOCKLIST_ADDED,
         AdminToastKey.BLOCKLIST_DELETED,
         AdminToastKey.FEED_SYNC_COMPLETED,
@@ -98,6 +103,31 @@ internal object AdminToastStrings {
             R.string.admin_toast_tag_deleted_named
         } else {
             R.string.admin_toast_tag_deleted
+        }
+        AdminToastKey.FOLDER_CREATED -> if (hasFormatArg) {
+            R.string.admin_toast_folder_created_named
+        } else {
+            R.string.admin_toast_folder_created
+        }
+        AdminToastKey.FOLDER_RENAMED -> if (hasFormatArg) {
+            R.string.admin_toast_folder_renamed_named
+        } else {
+            R.string.admin_toast_folder_renamed
+        }
+        AdminToastKey.FOLDER_DELETED -> if (hasFormatArg) {
+            R.string.admin_toast_folder_deleted_named
+        } else {
+            R.string.admin_toast_folder_deleted
+        }
+        AdminToastKey.FOLDER_UPDATED -> if (hasFormatArg) {
+            R.string.admin_toast_folder_updated_named
+        } else {
+            R.string.admin_toast_folder_updated
+        }
+        AdminToastKey.LITE_APP_FOLDER_UPDATED -> if (hasFormatArg) {
+            R.string.admin_toast_lite_app_folder_updated_named
+        } else {
+            R.string.admin_toast_lite_app_folder_updated
         }
         AdminToastKey.PREF_UPDATED -> R.string.admin_toast_pref_updated
         AdminToastKey.CACHE_CLEARED -> R.string.admin_toast_cache_cleared

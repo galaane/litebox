@@ -86,6 +86,7 @@ data class LiteBoxManifest(
     val displayOrder: Int? = null,
     val icons: List<ManifestIcon> = emptyList(),
     val tags: List<String> = emptyList(),
+    val folder: String? = null,
     val display: String? = null,
     @SerialName("user_scripts")
     val userScripts: Set<UserScriptRef> = emptySet(),

@@ -1094,6 +1094,274 @@ class AdminHomeViewModelTest {
             assertNull("syncTagsFromDb must close ConfirmDeleteTag for externally deleted tag", vm.state.value.activeModal)
         }
 
+    @Test
+    fun createFolder_withSelectedApps_hidesAppsFromRootAndRejectsCaseInsensitiveDuplicate() = runTest(testDispatcher) {
+        liteAppRepository.upsertLiteApp(LiteApp(key = "ig-1", name = "IG Main", startUrl = "https://ig.example/1", sandbox = Sandbox.DEFAULT.suffix, displayOrder = 0L))
+        liteAppRepository.upsertLiteApp(LiteApp(key = "ig-2", name = "IG Work", startUrl = "https://ig.example/2", sandbox = Sandbox.BLUE.suffix, displayOrder = 1L))
+        liteAppRepository.upsertLiteApp(LiteApp(key = "gh-1", name = "GitHub", startUrl = "https://github.com/", sandbox = Sandbox.RED.suffix, displayOrder = 2L))
+        val effects = mutableListOf<AdminHomeEffect>()
+        val vm = createViewModel()
+        val job = collectEffects(vm, effects)
+        advanceUntilIdle()
+
+        vm.onEvent(AdminHomeEvent.OpenCreateFolder())
+        vm.onEvent(AdminHomeEvent.UpdateFolderDraftName("  Social  "))
+        vm.onEvent(AdminHomeEvent.ToggleFolderDraftAppSelection("ig-1"))
+        vm.onEvent(AdminHomeEvent.ToggleFolderDraftAppSelection("ig-2"))
+        vm.onEvent(AdminHomeEvent.SubmitCreateFolder)
+        advanceUntilIdle()
+
+        assertNull(vm.state.value.activeModal)
+        assertEquals(listOf("Social"), vm.state.value.folders.map { it.folder.name })
+        assertEquals(listOf("ig-1", "ig-2"), vm.state.value.folders.single().items.map { it.liteApp.key })
+        assertEquals(listOf("folder:${vm.state.value.folders.single().folder.id}", "app:gh-1"), vm.state.value.visibleEntries.map { it.entryKey.stableKey })
+        assertTrue(effects.any { it == AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_CREATED, arg = "Social") })
+
+        vm.onEvent(AdminHomeEvent.OpenCreateFolder())
+        vm.onEvent(AdminHomeEvent.UpdateFolderDraftName("social"))
+        vm.onEvent(AdminHomeEvent.SubmitCreateFolder)
+        val dupModal = vm.state.value.activeModal as? AdminHomeModal.CreateFolder
+        assertNotNull(dupModal?.error)
+        job.cancel()
+    }
+
+    @Test
+    fun createEmptyFolder_remainsVisibleAndSearchableByName() = runTest(testDispatcher) {
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        vm.onEvent(AdminHomeEvent.OpenCreateFolder())
+        vm.onEvent(AdminHomeEvent.UpdateFolderDraftName("Reading"))
+        vm.onEvent(AdminHomeEvent.SubmitCreateFolder)
+        advanceUntilIdle()
+
+        val folder = vm.state.value.folders.single()
+        assertEquals("Reading", folder.folder.name)
+        assertTrue(folder.items.isEmpty())
+        assertEquals(listOf("folder:${folder.folder.id}"), vm.state.value.visibleEntries.map { it.entryKey.stableKey })
+
+        vm.onEvent(AdminHomeEvent.UpdateSearchQuery("read"))
+        assertEquals(listOf("folder:${folder.folder.id}"), vm.state.value.visibleEntries.map { it.entryKey.stableKey })
+    }
+
+    @Test
+    fun renameDeleteAndMoveFolder_ungroupsAppsAndSupportsReturnToFolderNavigation() = runTest(testDispatcher) {
+        liteAppRepository.upsertLiteApp(LiteApp(key = "ig-1", name = "IG Main", startUrl = "https://ig.example/1", displayOrder = 0L))
+        liteAppRepository.upsertLiteApp(LiteApp(key = "ig-2", name = "IG Work", startUrl = "https://ig.example/2", displayOrder = 1L))
+        val social = liteAppRepository.createFolderWithMembers("Social", 0L, listOf("ig-1", "ig-2"))!!
+        val work = liteAppRepository.createFolderWithMembers("Work", 1L, emptyList())!!
+        val effects = mutableListOf<AdminHomeEffect>()
+        val vm = createViewModel()
+        val job = collectEffects(vm, effects)
+        advanceUntilIdle()
+
+        // Rename from inside folder returns to FolderContents
+        vm.onEvent(AdminHomeEvent.OpenFolder(social.id))
+        vm.onEvent(AdminHomeEvent.OpenRenameFolder(social.id, returnToFolder = true))
+        vm.onEvent(AdminHomeEvent.UpdateFolderDraftName("Media"))
+        vm.onEvent(AdminHomeEvent.SubmitRenameFolder)
+        advanceUntilIdle()
+        assertEquals("Media", vm.state.value.folders.single { it.folder.id == social.id }.folder.name)
+        assertEquals(AdminHomeModal.FolderContents(social.id), vm.state.value.activeModal)
+
+        // Open LiteAppActions from folder -> dismiss returns to FolderContents
+        vm.onEvent(AdminHomeEvent.OpenLiteAppActions("ig-1", fromFolderId = social.id))
+        assertTrue(vm.state.value.activeModal is AdminHomeModal.LiteAppActions)
+        vm.onEvent(AdminHomeEvent.DismissModal)
+        assertEquals(AdminHomeModal.FolderContents(social.id), vm.state.value.activeModal)
+
+        // Move ig-1 to Work from inside Social -> returns to Social
+        vm.onEvent(AdminHomeEvent.RequestMoveToFolder("ig-1", returnToFolderId = social.id))
+        vm.onEvent(AdminHomeEvent.ConfirmMoveToFolder("ig-1", targetFolderId = work.id))
+        advanceUntilIdle()
+        assertEquals(AdminHomeModal.FolderContents(social.id), vm.state.value.activeModal)
+        assertEquals(listOf("ig-2"), vm.state.value.folders.single { it.folder.id == social.id }.items.map { it.liteApp.key })
+        assertEquals(listOf("ig-1"), vm.state.value.folders.single { it.folder.id == work.id }.items.map { it.liteApp.key })
+
+        // Launching app from inside folder dismisses modal cleanly
+        vm.onEvent(AdminHomeEvent.OpenLiteApp("ig-2"))
+        assertNull(vm.state.value.activeModal)
+
+        // Delete Media -> ig-2 returns to Home without being deleted
+        vm.onEvent(AdminHomeEvent.RequestDeleteFolder(social.id))
+        vm.onEvent(AdminHomeEvent.ConfirmDeleteFolder(social.id))
+        advanceUntilIdle()
+        assertNull(vm.state.value.folders.firstOrNull { it.folder.id == social.id })
+        assertNotNull(vm.state.value.allItems.firstOrNull { it.liteApp.key == "ig-2" })
+        assertTrue(effects.any { it == AdminHomeEffect.ShowToast(AdminToastKey.FOLDER_DELETED, arg = "Media") })
+        job.cancel()
+    }
+
+    @Test
+    fun manageFolderApps_andReorderMixedRootAndMembers_persistAcrossRefresh() = runTest(testDispatcher) {
+        liteAppRepository.upsertLiteApp(LiteApp(key = "loose", name = "Loose", startUrl = "https://loose.example/", displayOrder = 0L))
+        liteAppRepository.upsertLiteApp(LiteApp(key = "a", name = "A", startUrl = "https://a.example/", displayOrder = 1L))
+        liteAppRepository.upsertLiteApp(LiteApp(key = "b", name = "B", startUrl = "https://b.example/", displayOrder = 2L))
+        liteAppRepository.upsertLiteApp(LiteApp(key = "c", name = "C", startUrl = "https://c.example/", displayOrder = 3L))
+        val folder = liteAppRepository.createFolderWithMembers("Group", 1L, listOf("a", "b"))!!
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        // Add "c" while keeping ["a", "b"] order
+        vm.onEvent(AdminHomeEvent.OpenManageFolderApps(folder.id, returnToFolder = true))
+        vm.onEvent(AdminHomeEvent.ToggleFolderDraftAppSelection("c"))
+        vm.onEvent(AdminHomeEvent.SubmitManageFolderApps)
+        advanceUntilIdle()
+        assertEquals(listOf("a", "b", "c"), vm.state.value.folders.single().items.map { it.liteApp.key })
+        assertEquals(AdminHomeModal.FolderContents(folder.id), vm.state.value.activeModal)
+
+        // Reorder member "c" up inside folder
+        vm.onEvent(AdminHomeEvent.ToggleFolderReorderMode)
+        vm.onEvent(AdminHomeEvent.MoveFolderMember(folder.id, "c", moveUp = true))
+        advanceUntilIdle()
+        assertEquals(listOf("a", "c", "b"), vm.state.value.folders.single().items.map { it.liteApp.key })
+
+        // Reorder mixed root entries (move folder above "loose")
+        vm.onEvent(AdminHomeEvent.DismissModal)
+        vm.onEvent(AdminHomeEvent.ToggleReorderMode)
+        vm.onEvent(AdminHomeEvent.MoveHomeEntry(HomeEntryKey.Folder(folder.id), moveUp = true))
+        advanceUntilIdle()
+        assertEquals(listOf("folder:${folder.id}", "app:loose"), vm.state.value.visibleEntries.map { it.entryKey.stableKey })
+
+        // Refresh from DB confirms persistence
+        vm.refreshOnHostStart()
+        advanceUntilIdle()
+        assertEquals(listOf("folder:${folder.id}", "app:loose"), vm.state.value.visibleEntries.map { it.entryKey.stableKey })
+        assertEquals(listOf("a", "c", "b"), vm.state.value.folders.single().items.map { it.liteApp.key })
+    }
+
+    @Test
+    fun reconcileActiveModal_dismissesOpenFolderOrReturnTargetWhenFolderDeletedExternally() = runTest(testDispatcher) {
+        liteAppRepository.upsertLiteApp(LiteApp(key = "ig-1", name = "IG Main", startUrl = "https://ig.example/1", displayOrder = 0L))
+        val folder = liteAppRepository.createFolderWithMembers("Social", 0L, listOf("ig-1"))!!
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        // Open FolderContents then delete externally
+        vm.onEvent(AdminHomeEvent.OpenFolder(folder.id))
+        liteAppRepository.deleteFolder(folder.id)
+        vm.refreshOnHostStart()
+        advanceUntilIdle()
+        assertNull("Open FolderContents must close when folder deleted externally", vm.state.value.activeModal)
+
+        // Open LiteAppActions with returnToFolderId then delete folder externally -> clears returnToFolderId
+        val folder2 = liteAppRepository.createFolderWithMembers("Work", 0L, listOf("ig-1"))!!
+        vm.refreshOnHostStart()
+        advanceUntilIdle()
+        vm.onEvent(AdminHomeEvent.OpenLiteAppActions("ig-1", fromFolderId = folder2.id))
+        liteAppRepository.deleteFolder(folder2.id)
+        vm.refreshOnHostStart()
+        advanceUntilIdle()
+        val reconciledActions = vm.state.value.activeModal as? AdminHomeModal.LiteAppActions
+        assertNotNull(reconciledActions)
+        assertNull(reconciledActions?.returnToFolderId)
+        vm.onEvent(AdminHomeEvent.DismissModal)
+        assertNull(vm.state.value.activeModal)
+    }
+
+    @Test
+    fun submitManageFolderApps_whenSortedAlphabetical_preservesSavedManualMemberOrder() = runTest(testDispatcher) {
+        liteAppRepository.upsertLiteApp(LiteApp(key = "z", name = "Zeta", startUrl = "https://z.example/", displayOrder = 0L))
+        liteAppRepository.upsertLiteApp(LiteApp(key = "a", name = "Alpha", startUrl = "https://a.example/", displayOrder = 1L))
+        liteAppRepository.upsertLiteApp(LiteApp(key = "m", name = "Mid", startUrl = "https://m.example/", displayOrder = 2L))
+        val folder = liteAppRepository.createFolderWithMembers("Group", 0L, listOf("z", "a"))!!
+        prefsRepository.setLiteAppsSortOrder(LiteAppsSortOrder.ALPHABETICAL)
+
+        val vm = createViewModel()
+        advanceUntilIdle()
+        assertEquals(listOf("a", "z"), vm.state.value.folders.single().items.map { it.liteApp.key })
+
+        vm.onEvent(AdminHomeEvent.OpenManageFolderApps(folder.id, returnToFolder = true))
+        vm.onEvent(AdminHomeEvent.ToggleFolderDraftAppSelection("m"))
+        vm.onEvent(AdminHomeEvent.SubmitManageFolderApps)
+        advanceUntilIdle()
+
+        val savedOrder = liteAppRepository.getAllFolderMemberships()
+            .filter { it.folderId == folder.id }
+            .sortedBy { it.displayOrder }
+            .map { it.liteAppKey }
+        assertEquals(listOf("z", "a", "m"), savedOrder)
+    }
+
+    @Test
+    fun folderMutations_whenRepoReturnsFalseOrNull_rollBackAndEmitOperationFailed() = runTest(testDispatcher) {
+        liteAppRepository.upsertLiteApp(LiteApp(key = "ig-1", name = "IG 1", startUrl = "https://ig.example/1", displayOrder = 0L))
+        val social = liteAppRepository.createFolderWithMembers("Social", 0L, listOf("ig-1"))!!
+        val work = liteAppRepository.createFolderWithMembers("Work", 1L, emptyList())!!
+        val effects = mutableListOf<AdminHomeEffect>()
+        val vm = createViewModel()
+        val job = collectEffects(vm, effects)
+        advanceUntilIdle()
+
+        // 1. Concurrent duplicate inserted before SubmitCreateFolder queued write -> OPERATION_FAILED + reload
+        vm.onEvent(AdminHomeEvent.OpenCreateFolder())
+        vm.onEvent(AdminHomeEvent.UpdateFolderDraftName("Media"))
+        liteAppRepository.createFolderWithMembers("media", 2L)
+        vm.onEvent(AdminHomeEvent.SubmitCreateFolder)
+        advanceUntilIdle()
+        assertTrue(effects.any { it == AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED) })
+        assertTrue(vm.state.value.folders.any { it.folder.name == "media" })
+
+        // 2. Rename target collides with externally added folder -> rolls back name and emits OPERATION_FAILED
+        effects.clear()
+        vm.onEvent(AdminHomeEvent.OpenRenameFolder(social.id, returnToFolder = false))
+        vm.onEvent(AdminHomeEvent.UpdateFolderDraftName("News"))
+        liteAppRepository.createFolderWithMembers("news", 3L)
+        vm.onEvent(AdminHomeEvent.SubmitRenameFolder)
+        advanceUntilIdle()
+        assertTrue(effects.any { it == AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED) })
+        assertEquals("Social", vm.state.value.folders.single { it.folder.id == social.id }.folder.name)
+
+        // 3. Move target folder deleted externally -> rolls back membership and emits OPERATION_FAILED
+        effects.clear()
+        vm.onEvent(AdminHomeEvent.RequestMoveToFolder("ig-1"))
+        liteAppRepository.deleteFolder(work.id)
+        vm.onEvent(AdminHomeEvent.ConfirmMoveToFolder("ig-1", targetFolderId = work.id))
+        advanceUntilIdle()
+        assertTrue(effects.any { it == AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED) })
+        assertEquals(social.id, vm.state.value.allItems.single { it.liteApp.key == "ig-1" }.folderId)
+        assertTrue(vm.state.value.folders.none { it.folder.id == work.id })
+
+        // 4. ManageFolderApps target deleted externally -> rolls back and emits OPERATION_FAILED
+        effects.clear()
+        vm.onEvent(AdminHomeEvent.OpenManageFolderApps(social.id, returnToFolder = false))
+        liteAppRepository.deleteFolder(social.id)
+        vm.onEvent(AdminHomeEvent.SubmitManageFolderApps)
+        advanceUntilIdle()
+        assertTrue(effects.any { it == AdminHomeEffect.ShowToast(AdminToastKey.OPERATION_FAILED) })
+        assertTrue(vm.state.value.folders.none { it.folder.id == social.id })
+        assertNull(vm.state.value.allItems.single { it.liteApp.key == "ig-1" }.folderId)
+
+        job.cancel()
+    }
+
+    @Test
+    fun submitCreateFolder_followedByImmediateMove_keepsUiStateInSyncWithDb() = runTest(testDispatcher) {
+        liteAppRepository.upsertLiteApp(LiteApp(key = "ig-1", name = "IG 1", startUrl = "https://ig.example/1", displayOrder = 0L))
+        val social = liteAppRepository.createFolderWithMembers("Social", 0L, emptyList())!!
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        vm.onEvent(AdminHomeEvent.OpenCreateFolder(preselectedAppKeys = setOf("ig-1")))
+        vm.onEvent(AdminHomeEvent.UpdateFolderDraftName("Work"))
+        vm.onEvent(AdminHomeEvent.SubmitCreateFolder)
+        // Immediately move ig-1 to Social before SubmitCreateFolder's queued IO write finishes.
+        vm.onEvent(AdminHomeEvent.RequestMoveToFolder("ig-1"))
+        vm.onEvent(AdminHomeEvent.ConfirmMoveToFolder("ig-1", targetFolderId = social.id))
+        advanceUntilIdle()
+
+        val dbFoldersByName = liteAppRepository.getAllFolders().associateBy { it.name }
+        val workId = dbFoldersByName.getValue("Work").id
+        val dbMembership = liteAppRepository.getAllFolderMemberships().single { it.liteAppKey == "ig-1" }
+        assertEquals(social.id, dbMembership.folderId)
+
+        val stateSocial = vm.state.value.folders.single { it.folder.id == social.id }
+        val stateWork = vm.state.value.folders.single { it.folder.id == workId }
+        assertEquals(listOf("ig-1"), stateSocial.items.map { it.liteApp.key })
+        assertTrue(stateWork.items.isEmpty())
+        assertEquals(social.id, vm.state.value.allItems.single { it.liteApp.key == "ig-1" }.folderId)
+    }
+
     private fun createViewModel(): AdminHomeViewModel = AdminHomeViewModel(
         liteAppRepository = liteAppRepository,
         prefsRepository = prefsRepository,

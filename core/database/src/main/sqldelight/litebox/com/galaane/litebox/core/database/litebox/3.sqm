@@ -1,0 +1,16 @@
+CREATE TABLE Folder (
+  _id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  displayOrder INTEGER,
+  UNIQUE (name) ON CONFLICT IGNORE
+);
+
+CREATE TABLE LiteAppFolder (
+  liteAppKey TEXT PRIMARY KEY NOT NULL,
+  folderId INTEGER NOT NULL,
+  displayOrder INTEGER,
+  FOREIGN KEY(liteAppKey) REFERENCES LiteApp(key) ON DELETE CASCADE,
+  FOREIGN KEY(folderId) REFERENCES Folder(_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS LiteAppFolder_folderId ON LiteAppFolder(folderId);

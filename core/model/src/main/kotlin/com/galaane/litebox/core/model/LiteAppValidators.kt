@@ -8,6 +8,7 @@ import java.util.Locale
 object LiteAppValidators {
     private const val MAX_STORAGE_KEY_LENGTH: Int = 128
     const val MAX_TAG_LENGTH: Int = 64
+    const val MAX_FOLDER_LENGTH: Int = 40
 
     private val THEME_HEX_REGEX = Regex("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
     private val LOOPBACK_HOSTS = setOf("localhost", "127.0.0.1", "::1", "0:0:0:0:0:0:0:1")
@@ -21,6 +22,17 @@ object LiteAppValidators {
     sealed interface TagValidationResult {
         data class Valid(val normalized: String) : TagValidationResult
         data class Invalid(val reason: TagValidationFailure) : TagValidationResult
+    }
+
+    enum class FolderValidationFailure {
+        BLANK,
+        TOO_LONG,
+        CONTROL_CHARS,
+    }
+
+    sealed interface FolderValidationResult {
+        data class Valid(val normalized: String) : FolderValidationResult
+        data class Invalid(val reason: FolderValidationFailure) : FolderValidationResult
     }
 
     /** Validates that [key] is a safe, non-reserved storage identifier (`<= 128` chars, no traversal). */
@@ -84,6 +96,24 @@ object LiteAppValidators {
             return TagValidationResult.Invalid(TagValidationFailure.CONTROL_CHARS)
         }
         return TagValidationResult.Valid(trimmed)
+    }
+
+    /** Trims and validates a Home folder name (`1..maxLength` chars, no ISO control characters). */
+    fun validateFolderName(
+        raw: String,
+        maxLength: Int = MAX_FOLDER_LENGTH,
+    ): FolderValidationResult {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) {
+            return FolderValidationResult.Invalid(FolderValidationFailure.BLANK)
+        }
+        if (trimmed.length > maxLength) {
+            return FolderValidationResult.Invalid(FolderValidationFailure.TOO_LONG)
+        }
+        if (trimmed.any { it.isISOControl() }) {
+            return FolderValidationResult.Invalid(FolderValidationFailure.CONTROL_CHARS)
+        }
+        return FolderValidationResult.Valid(trimmed)
     }
 
     private fun parseNavigableHttpUri(url: String): URI? {

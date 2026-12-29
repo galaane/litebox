@@ -115,9 +115,14 @@ class AdminRoutesTest {
             AdminToastKey.SANDBOX_BACKUP_EXPORTED,
             AdminToastKey.SANDBOX_BACKUP_RESTORED,
             AdminToastKey.SANDBOX_BACKUP_FAILED,
+            AdminToastKey.FOLDER_CREATED,
+            AdminToastKey.FOLDER_RENAMED,
+            AdminToastKey.FOLDER_DELETED,
+            AdminToastKey.FOLDER_UPDATED,
+            AdminToastKey.LITE_APP_FOLDER_UPDATED,
         )
-        assertEquals(35, expectedNewKeys.size)
-        assertEquals(69, AdminToastKey.entries.size)
+        assertEquals(40, expectedNewKeys.size)
+        assertEquals(74, AdminToastKey.entries.size)
     }
 
     @Test

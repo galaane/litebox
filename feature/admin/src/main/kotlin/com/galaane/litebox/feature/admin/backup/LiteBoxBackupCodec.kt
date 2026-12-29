@@ -170,6 +170,7 @@ object LiteBoxBackupCodec {
             tags = bundle.tagNames
                 .mapNotNull { normalizeBackupTagName(it) }
                 .distinct(),
+            folder = normalizeBackupFolderName(bundle.folderName),
             display = null,
             userScripts = bundle.userScripts
                 .mapNotNull { ref ->
@@ -440,6 +441,9 @@ object LiteBoxBackupCodec {
             permissions = decodedPermissions,
         )
 
+        val normalizedFolderName = jsonStringOrNull(jsonObject, "folder")
+            ?.let(::normalizeBackupFolderName)
+
         return Result.success(
             ParsedRestoreManifest(
                 bundle = LiteAppRestoreBundle(
@@ -451,6 +455,7 @@ object LiteBoxBackupCodec {
                     customSandboxProfile = restoredCustomProfile,
                     sandboxPolicy = restoredSandboxPolicy,
                     sandboxDomainRules = restoredDomainRules,
+                    folderName = normalizedFolderName,
                 ),
                 rawTagCount = rawTagCount,
                 skippedEndpointCount = skippedEndpoints,
@@ -661,6 +666,9 @@ object LiteBoxBackupCodec {
         (LiteAppValidators.validateTagName(rawTag, maxLength = LiteAppValidators.MAX_TAG_LENGTH)
             as? LiteAppValidators.TagValidationResult.Valid)
             ?.normalized
+
+    private fun normalizeBackupFolderName(rawFolder: String?): String? =
+        rawFolder?.let { AdminUrlValidators.normalizeFolderName(it).getOrNull() }
 
     private inline fun <reified T : Any> decodeObjectOrNull(element: JsonElement?): T? {
         val obj = element as? JsonObject ?: return null

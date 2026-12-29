@@ -282,4 +282,27 @@ class CoreWebViewSettingsTest {
         assertEquals(6, LiteBoxManifest.CURRENT_MANIFEST_VERSION)
         assertEquals(3, LiteBoxManifest.MIN_SUPPORTED_VERSION)
     }
+
+    @Test
+    fun liteBoxManifest_serializesOptionalFolderAndOmitsWhenNullWhileKeepingV6() {
+        val withFolder = LiteBoxManifest(
+            key = "social.example-1234",
+            name = "Social App",
+            folder = "Social",
+        )
+        val encodedWithFolder = json.encodeToString(withFolder)
+        assertTrue(encodedWithFolder.contains("\"manifest_version\":6"))
+        assertTrue(encodedWithFolder.contains("\"folder\":\"Social\""))
+        assertEquals(withFolder, json.decodeFromString<LiteBoxManifest>(encodedWithFolder))
+
+        val withoutFolder = LiteBoxManifest(
+            key = "social.example-5678",
+            name = "Loose App",
+            folder = null,
+        )
+        val encodedWithoutFolder = json.encodeToString(withoutFolder)
+        assertTrue(encodedWithoutFolder.contains("\"manifest_version\":6"))
+        assertFalse(encodedWithoutFolder.contains("\"folder\""))
+        assertEquals(withoutFolder, json.decodeFromString<LiteBoxManifest>(encodedWithoutFolder))
+    }
 }
